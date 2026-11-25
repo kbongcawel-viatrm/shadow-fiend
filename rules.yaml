@@ -670,6 +670,10 @@ network_intelligence:
   denied_asns: []
   denied_countries: []
   denied_organizations: []
+  trusted_ips:
+    # our own egress — net-intel denies (TLS floor, protocol, deny-lists)
+    # downgrade to monitor-only for these. IPv4 exact or CIDR.
+    - "103.65.116.0/23"
   tls:
     minimum_version: TLSv1.3
     action: block      # strict floor — zone edge still allows 1.2 until its

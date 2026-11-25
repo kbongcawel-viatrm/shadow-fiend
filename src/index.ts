@@ -1,4 +1,4 @@
-import { policy, findRule, findRateRule, findAllRules, findAllRate, tlsBelow, type RequestCtx } from "./config";
+import { policy, findRule, findRateRule, findAllRules, findAllRate, tlsBelow, isTrustedIp, type RequestCtx } from "./config";
 
 export interface Env {
   O2_BASE: string;
@@ -48,6 +48,7 @@ function requestCtx(request: Request): RequestCtx {
     httpProtocol: cf.httpProtocol,
     contentType: request.headers.get("content-type") ?? "",
     contentLength: Number.isFinite(len) ? len : null,
+    ip: clientIp(request) ?? undefined,
     headers: request.headers,
   };
 }
@@ -60,25 +61,35 @@ function evalNetwork(ctx: RequestCtx): { deny: RuleHit | null; monitor: RuleHit 
   const ni = policy.network_intelligence;
   if (!ni?.enabled) return { deny: null, monitor: null };
 
+  // trusted_ips (us): net-intel hits are still logged but never denied —
+  // e.g. our own TLS 1.2 clients survive the TLSv1.3 floor at enforce.
+  const trusted = isTrustedIp(ctx.ip, ni.trusted_ips);
+  // Downgraded hits must carry decision "allow" — evaluate() treats any
+  // returned hit.decision==="block" as a real deny, monitor flag or not.
+  const denyOrMonitor = (hit: RuleHit) =>
+    trusted
+      ? { deny: null, monitor: { ...hit, decision: "allow" as Decision, reason: `trusted-ip would-deny: ${hit.reason}` } }
+      : { deny: hit, monitor: null };
+
   if (ni.denied_asns?.length && ctx.asn !== undefined && ni.denied_asns.includes(ctx.asn)) {
-    return { deny: { rule_id: "net:denied_asn", decision: "block", reason: `asn ${ctx.asn} denied` }, monitor: null };
+    return denyOrMonitor({ rule_id: "net:denied_asn", decision: "block", reason: `asn ${ctx.asn} denied` });
   }
   if (ni.denied_countries?.length && ctx.country && ni.denied_countries.includes(ctx.country)) {
-    return { deny: { rule_id: "net:denied_country", decision: "block", reason: `country ${ctx.country} denied` }, monitor: null };
+    return denyOrMonitor({ rule_id: "net:denied_country", decision: "block", reason: `country ${ctx.country} denied` });
   }
   if (ni.denied_organizations?.length && ni.denied_organizations.some((o) => (ctx.asnOrg ?? "").toLowerCase().includes(o.toLowerCase()))) {
-    return { deny: { rule_id: "net:denied_org", decision: "block", reason: `asn org ${ctx.asnOrg} denied` }, monitor: null };
+    return denyOrMonitor({ rule_id: "net:denied_org", decision: "block", reason: `asn org ${ctx.asnOrg} denied` });
   }
   if (ni.tls?.minimum_version && tlsBelow(ctx.tlsVersion, ni.tls.minimum_version)) {
     const action = ni.tls.action ?? "log";
     const hit: RuleHit = { rule_id: "net:tls_below_min", decision: action === "block" ? "block" : action === "challenge" ? "challenge" : "allow", reason: `tls ${ctx.tlsVersion} < ${ni.tls.minimum_version}` };
-    if (action !== "log") return { deny: hit, monitor: null };
+    if (action !== "log") return denyOrMonitor(hit);
     return { deny: null, monitor: hit };
   }
   if (ni.unexpected_protocol?.allowed?.length && ctx.httpProtocol && !ni.unexpected_protocol.allowed.includes(ctx.httpProtocol)) {
     const action = ni.unexpected_protocol.action ?? "log";
     const hit: RuleHit = { rule_id: "net:unexpected_protocol", decision: action === "block" ? "block" : action === "challenge" ? "challenge" : "allow", reason: `protocol ${ctx.httpProtocol}` };
-    if (action !== "log") return { deny: hit, monitor: null };
+    if (action !== "log") return denyOrMonitor(hit);
     return { deny: null, monitor: hit };
   }
   if (ni.suspicious_networks?.asn_org_regex) {
@@ -87,7 +98,7 @@ function evalNetwork(ctx: RequestCtx): { deny: RuleHit | null; monitor: RuleHit 
     if (re.test(ctx.asnOrg ?? "")) {
       const action = ni.suspicious_networks.action ?? "log";
       const hit: RuleHit = { rule_id: "net:suspicious_network", decision: action === "block" ? "block" : action === "challenge" ? "challenge" : "allow", reason: `suspicious asn org ${ctx.asnOrg}` };
-      if (action !== "log") return { deny: hit, monitor: null };
+      if (action !== "log") return denyOrMonitor(hit);
       return { deny: null, monitor: hit };
     }
   }
@@ -305,6 +316,18 @@ function cfSignals(request: Request) {
   };
 }
 
+// Headers safe to persist in O2 — credential-bearing ones are dropped so
+// session tokens never land in the log store.
+const SENSITIVE_HEADERS = new Set(["cookie", "authorization", "proxy-authorization", "x-debug-key"]);
+
+function loggedHeaders(request: Request): Record<string, string> {
+  const out: Record<string, string> = {};
+  request.headers.forEach((v, k) => {
+    if (!SENSITIVE_HEADERS.has(k.toLowerCase())) out[k] = v.slice(0, 256);
+  });
+  return out;
+}
+
 function decisionRecord(request: Request, hit: RuleHit): Record<string, unknown> {
   const url = new URL(request.url);
   return {
@@ -322,6 +345,7 @@ function decisionRecord(request: Request, hit: RuleHit): Record<string, unknown>
     ip: clientIp(request),
     ua: request.headers.get("user-agent")?.slice(0, 256) ?? null,
     referer: request.headers.get("referer")?.slice(0, 256) ?? null,
+    headers: loggedHeaders(request),
     cf: cfSignals(request),
   };
 }

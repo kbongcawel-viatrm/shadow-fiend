@@ -51,6 +51,7 @@ export interface NetworkIntelligence {
   denied_asns?: number[];
   denied_countries?: string[];
   denied_organizations?: string[]; // substring match on asOrganization
+  trusted_ips?: string[]; // exact IPv4 or CIDR — net-intel denies become monitor-only for these
   tls?: { minimum_version?: string; action?: "block" | "challenge" | "log" };
   suspicious_networks?: { action?: "block" | "challenge" | "log"; asn_org_regex?: string };
   unexpected_protocol?: { allowed?: string[]; action?: "block" | "challenge" | "log" };
@@ -111,6 +112,7 @@ export interface RequestCtx {
   httpProtocol?: string;
   contentType: string;
   contentLength: number | null;
+  ip?: string;
   headers: Headers;
 }
 
@@ -130,6 +132,32 @@ export function tlsBelow(version: string | undefined, min: string): boolean {
   const m = TLS_ORDER[min];
   if (v === undefined || m === undefined) return false; // unknown -> don't match
   return v < m;
+}
+
+function ipv4ToLong(ip: string): number | null {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip);
+  if (!m) return null;
+  const n = m.slice(1).reduce((a, o) => (a << 8) + Number(o), 0) >>> 0;
+  return n <= 0xffffffff ? n : null;
+}
+
+// trusted_ips entries: exact IPv4 ("1.2.3.4") or CIDR ("1.2.3.0/24").
+// IPv6 entries are not supported — list them as exact strings only via
+// future extension; today a non-IPv4 ip simply never matches.
+export function isTrustedIp(ip: string | undefined, list?: string[]): boolean {
+  if (!ip || !list?.length) return false;
+  const ipNum = ipv4ToLong(ip);
+  for (const entry of list) {
+    if (entry === ip) return true;
+    const slash = entry.indexOf("/");
+    if (slash === -1 || ipNum === null) continue;
+    const base = ipv4ToLong(entry.slice(0, slash));
+    const bits = Number(entry.slice(slash + 1));
+    if (base === null || !Number.isInteger(bits) || bits < 0 || bits > 32) continue;
+    const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
+    if (((ipNum & mask) >>> 0) === ((base & mask) >>> 0)) return true;
+  }
+  return false;
 }
 
 function matchRule(rule: CompiledRule, ctx: RequestCtx): boolean {
