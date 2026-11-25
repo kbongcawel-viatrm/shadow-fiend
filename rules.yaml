@@ -118,7 +118,7 @@ network_intelligence:
   suspicious_networks:
     action: log
     # hosting/cloud provider orgs worth watching (not blocking yet)
-    asn_org_regex: '(?i)(amazon|aws|google|microsoft|azure|digitalocean|vultr|linode|akamai|ovh|hetzner|alibaba|tencent|huawei|oracle|ibm|choopa|datacamp|m247|datapacket)'
+    asn_org_regex: '(amazon|aws|google|microsoft|azure|digitalocean|vultr|linode|akamai|ovh|hetzner|alibaba|tencent|huawei|oracle|ibm|choopa|datacamp|m247|datapacket)'
   unexpected_protocol:
     allowed: ["HTTP/2", "HTTP/3"]
     action: log

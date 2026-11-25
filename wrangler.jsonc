@@ -19,7 +19,7 @@
     { "binding": "BANLIST", "id": "0c23bbeeebe3413697ed9007a75ecc96" }
   ],
   "ratelimits": [
-    { "name": "RATE_LIMITS", "namespace_id": "shadow-fiend", "simple": { "limit": 20, "period": 60 } }
+    { "name": "RATE_LIMITS", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }
   ],
   "observability": {
     "logs": {

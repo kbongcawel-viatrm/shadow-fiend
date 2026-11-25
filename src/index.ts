@@ -47,6 +47,8 @@ function requestCtx(request: Request): RequestCtx {
   };
 }
 
+let suspiciousOrgRe: RegExp | null = null;
+
 // network_intelligence: deny-lists enforce before allow; log-actions surface as
 // allow decisions with a "net:monitor:*" rule_id so O2 can filter them.
 function evalNetwork(ctx: RequestCtx): { deny: RuleHit | null; monitor: RuleHit | null } {
@@ -75,7 +77,8 @@ function evalNetwork(ctx: RequestCtx): { deny: RuleHit | null; monitor: RuleHit 
     return { deny: null, monitor: hit };
   }
   if (ni.suspicious_networks?.asn_org_regex) {
-    const re = new RegExp(ni.suspicious_networks.asn_org_regex, "i");
+    suspiciousOrgRe ??= new RegExp(ni.suspicious_networks.asn_org_regex, "i");
+    const re = suspiciousOrgRe;
     if (re.test(ctx.asnOrg ?? "")) {
       const action = ni.suspicious_networks.action ?? "log";
       const hit: RuleHit = { rule_id: "net:suspicious_network", decision: action === "block" ? "block" : action === "challenge" ? "challenge" : "allow", reason: `suspicious asn org ${ctx.asnOrg}` };
