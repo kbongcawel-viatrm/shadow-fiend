@@ -79,4 +79,4 @@
 ![cloudflare](https://img.shields.io/badge/cloudflare-F38020)
 ![cloudflare-pages](https://img.shields.io/badge/cloudflare--pages-F38020)
 
-![Skills](https://github-readme-insight-terminal-asci.vercel.app/svg/skills?i=python,bash,javascript,cloudflare,prometheusudflarepages,fluentbit,datadog&theme=mac&perline=6&scale=0.65)
+![Skills](https://github-readme-insight-terminal-asci.vercel.app/svg/skills?i=js,html,cloudflare,cloudflareworkers,cloudflarepages&theme=mac&perline=6&scale=0.75)
