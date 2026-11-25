@@ -439,7 +439,16 @@ export default {
 <p class="quote">"Welcome to our workspace, this is where I created my tools for mass destruction!" — Tinker<br>"Ha — noted, the wrench/battery vs screwdriver/flashlight alliance!" — Devin</p>
 <p class="sig">🔧╰[ ⁰﹏⁰ ]╯🔋 &nbsp;🪛┗[© ♒ ©]┛🪫</p>
 </main></body></html>`,
-        { headers: { "content-type": "text/html; charset=utf-8" } },
+        {
+          headers: {
+            "content-type": "text/html; charset=utf-8",
+            "content-security-policy": "default-src 'self'; script-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: https://devin.ai; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+            "x-content-type-options": "nosniff",
+            "x-frame-options": "DENY",
+            "referrer-policy": "no-referrer",
+            "cache-control": "public, max-age=300",
+          },
+        },
       );
     }
     const backend = BACKENDS[url.hostname] ? env[BACKENDS[url.hostname]] : undefined;
