@@ -1,0 +1,153 @@
+# shadow-fiend declarative policy
+# Edit -> commit -> push -> Actions deploys. No code changes needed for rule tweaks.
+#
+# Pipeline (first match wins):
+#   mandatory blocks -> network denies -> allow -> block -> challenge
+#   -> rate_limits -> network log-signals -> default_allow
+#
+# `allow` bypasses optional checks only. Rules with `mandatory: true` inside
+# `block:` are evaluated BEFORE allow and can never be bypassed.
+#
+# Match fields (all optional, ANDed together):
+#   id, description, mandatory
+#   host, path, path_prefix, path_not_prefix
+#   path_regex, path_not_regex          (JS RegExp on pathname)
+#   method, methods[], method_not_in[]  (method_not_in = NOT in list)
+#   country, countries[]                (request.cf.country)
+#   asn, asns[]                         (request.cf.asn)
+#   asn_org, asn_orgs[]                 (substring, case-insensitive)
+#   asn_org_regex                       (regex on ASN organization)
+#   ua_contains, ua_regex               (User-Agent; regex is case-insensitive)
+#   require_headers[], forbid_headers[]
+#   content_type_contains, content_type_regex
+#   max_content_length                  ADVERTISED Content-Length only —
+#                                       chunked/streamed bodies bypass it.
+#                                       Reliable enforcement needs a bounded
+#                                       body read (Phase B).
+#   query_regex                         (on query string incl. leading ?)
+#   tls_below                           TLS version OLDER than this
+#                                       (explicit ordering: SSLv3<TLSv1<TLSv1.1<
+#                                       TLSv1.2<TLSv1.3)
+#
+# rate_limits: id, host?, path_prefix?, path_regex?, limit, period (10|60),
+#              ban_ttl (seconds — KV banlist; suricata_list sync is Phase B)
+
+version: 1
+mode: monitor          # monitor = log only | enforce = act on decisions
+
+telemetry:
+  log_all: true        # log every request's connection signals
+  sample_rate: 1.0
+
+# ---------------------------------------------------------------------------
+# allow — bypasses optional checks (block/challenge/rate_limits).
+# Does NOT bypass mandatory blocks or network_intelligence denies.
+# ---------------------------------------------------------------------------
+allow: []
+
+# ---------------------------------------------------------------------------
+# block — request integrity + exploit probes.
+# mandatory: true  -> evaluated before allow, unbypassable.
+# ---------------------------------------------------------------------------
+block:
+  - id: unexpected-method
+    description: only GET/HEAD/OPTIONS/POST are valid for our apps
+    method_not_in: [GET, HEAD, OPTIONS, POST]
+
+  - id: oversized-nonapi-body
+    description: advertised bodies >1MB outside /api/ (POST only — PUT/PATCH
+      already die at unexpected-method; Content-Length is advertised size)
+    methods: [POST]
+    max_content_length: 1048576
+    path_not_prefix: /api/
+
+  - id: secret-files
+    description: dotfile/secret probes (.env*, .git/*, keys, history)
+    mandatory: true
+    path_regex: '^/\.(env|git|ssh|aws|kube|ht|svn|hg|ds_store|idea|vscode|npmrc|netrc|pgpass|bash_history|zsh_history|dockerenv)([/.]|$)'
+
+  - id: backup-dumps
+    description: backup/dump/archive probes — bypassable via allow for legit downloads
+    path_regex: '\.(sql|bak|old|swp|swo|save|zip|tar|tgz|7z|rar|dump|sqlite|db)$|^/(backup|backups|dump|db|database|mysql|phpmyadmin|adminer)([/.]|$)'
+
+  - id: php-info
+    description: phpinfo/phpmyadmin probes — we run no PHP
+    path_regex: '^/(phpinfo|pinfo|info)\.php|^/phpmyadmin'
+
+  - id: framework-admin
+    description: actuator/solr/JMX/HNAP1/CGI/vendor probes — no Java/PHP/composer stack
+    path_regex: '^/(actuator|solr|jmx-console|web-console|HNAP1|cgi-bin|vendor|composer\.(json|lock)|package\.json|yarn\.lock|pnpm-lock)([/.]|$)'
+
+  - id: attack-tool-ua
+    description: known scanner/attack tool user-agents
+    mandatory: true
+    ua_regex: '(sqlmap|nikto|nmap|masscan|zgrab|gobuster|dirbuster|wfuzz|ffuf|hydra|metasploit|nuclei|wpscan|openvas|nessus|burp|arachni|skipfish|vega)'
+
+# ---------------------------------------------------------------------------
+# challenge — suspicious but not confirmed hostile.
+# Enforce mode currently returns 403 (real managed challenge is a TODO).
+# ---------------------------------------------------------------------------
+challenge: []
+
+# ---------------------------------------------------------------------------
+# rate_limits — inert until RATE_LIMITS binding (+ optional BANLIST KV)
+# exists in wrangler.jsonc.
+# ---------------------------------------------------------------------------
+rate_limits:
+  - id: api-abuse
+    description: ~10 req/30s average per IP on API paths, 1-day ban on exceed
+      (fixed-window 20/60s via binding — same average rate, not sliding window)
+    path_prefix: /api/
+    limit: 20
+    period: 60
+    ban_ttl: 86400
+
+# ---------------------------------------------------------------------------
+# network_intelligence — connection-level policy (Step 2).
+# denied_* are hard denies evaluated before allow. tls/protocol/suspicious
+# entries take action: block | challenge | log (log = monitor signal only).
+# ---------------------------------------------------------------------------
+network_intelligence:
+  enabled: true
+  denied_asns: []
+  denied_countries: []
+  denied_organizations: []
+  tls:
+    minimum_version: TLSv1.2
+    action: log        # block | challenge | log — start logging, promote later
+  suspicious_networks:
+    action: log
+    # hosting/cloud provider orgs worth watching (not blocking yet)
+    asn_org_regex: '(?i)(amazon|aws|google|microsoft|azure|digitalocean|vultr|linode|akamai|ovh|hetzner|alibaba|tencent|huawei|oracle|ibm|choopa|datacamp|m247|datapacket)'
+  unexpected_protocol:
+    allowed: ["HTTP/2", "HTTP/3"]
+    action: log
+
+# ---------------------------------------------------------------------------
+# behavior — RESERVED, Phase B. Parsed but NOT yet enforced.
+# Needs KV/Durable Object state for per-IP tracking.
+# ---------------------------------------------------------------------------
+behavior:
+  enabled: false
+  enumeration:
+    enabled: false
+    window: 300
+    unique_paths_threshold: 40
+    action: challenge
+  session_anomalies:
+    enabled: false
+    detect: [rapid_ip_change, rapid_country_change, excessive_failed_requests]
+    action: log
+  request_frequency:
+    enabled: false
+    window: 60
+    threshold: 120
+    action: challenge
+
+# ---------------------------------------------------------------------------
+# application_security — RESERVED. Edge Worker cannot validate app sessions,
+# JWTs, schemas, or object ownership — that belongs to Access + app Workers.
+# Kept for future API Shield-style integration if the account is upgraded.
+# ---------------------------------------------------------------------------
+application_security:
+  enabled: false

@@ -1,0 +1,194 @@
+import { parse } from "yaml";
+// @ts-expect-error - Text module import (wrangler rules: type Text, **/*.yaml)
+import rulesYaml from "../rules.yaml";
+
+export interface Rule {
+  id: string;
+  description?: string;
+  mandatory?: boolean; // true = evaluated before allow; cannot be bypassed
+  host?: string;
+  path?: string;
+  path_prefix?: string;
+  path_not_prefix?: string;
+  path_regex?: string;
+  path_not_regex?: string;
+  method?: string;
+  methods?: string[];
+  method_not_in?: string[]; // matches when request method is NOT in this list
+  country?: string;
+  countries?: string[];
+  asn?: number;
+  asns?: number[];
+  asn_org?: string;
+  asn_orgs?: string[]; // substring match, any-of
+  asn_org_regex?: string;
+  ua_contains?: string;
+  ua_regex?: string;
+  require_headers?: string[];
+  forbid_headers?: string[];
+  content_type_contains?: string;
+  content_type_regex?: string;
+  max_content_length?: number; // ADVERTISED Content-Length only — chunked bodies bypass; see notes
+  query_regex?: string;
+  tls_below?: string; // e.g. "TLSv1.2" — matches tlsVersion older than this
+}
+
+export interface RateLimitRule {
+  id: string;
+  description?: string;
+  host?: string;
+  path_prefix?: string;
+  path_regex?: string;
+  limit: number;
+  period: 10 | 60;
+  ban_ttl?: number;
+}
+
+export interface NetworkIntelligence {
+  enabled?: boolean;
+  denied_asns?: number[];
+  denied_countries?: string[];
+  denied_organizations?: string[]; // substring match on asOrganization
+  tls?: { minimum_version?: string; action?: "block" | "challenge" | "log" };
+  suspicious_networks?: { action?: "block" | "challenge" | "log"; asn_org_regex?: string };
+  unexpected_protocol?: { allowed?: string[]; action?: "block" | "challenge" | "log" };
+}
+
+// Reserved for Phase B — parsed but not yet enforced.
+export type BehaviorConfig = Record<string, unknown>;
+export type AppSecurityConfig = Record<string, unknown>;
+
+export interface Policy {
+  version: number;
+  mode: "monitor" | "enforce";
+  telemetry: { log_all: boolean; sample_rate: number };
+  allow: Rule[];
+  block: Rule[];
+  challenge: Rule[];
+  rate_limits: RateLimitRule[];
+  network_intelligence?: NetworkIntelligence;
+  behavior?: BehaviorConfig;
+  application_security?: AppSecurityConfig;
+}
+
+interface CompiledRule extends Rule {
+  _pathRe?: RegExp;
+  _pathNotRe?: RegExp;
+  _uaRe?: RegExp;
+  _asnOrgRe?: RegExp;
+  _ctRe?: RegExp;
+  _queryRe?: RegExp;
+}
+
+type CompiledRate = RateLimitRule & { _pathRe?: RegExp };
+
+function compile(rules: Rule[] = []): CompiledRule[] {
+  return rules.map((r) => ({
+    ...r,
+    _pathRe: r.path_regex ? new RegExp(r.path_regex) : undefined,
+    _pathNotRe: r.path_not_regex ? new RegExp(r.path_not_regex) : undefined,
+    _uaRe: r.ua_regex ? new RegExp(r.ua_regex, "i") : undefined,
+    _asnOrgRe: r.asn_org_regex ? new RegExp(r.asn_org_regex, "i") : undefined,
+    _ctRe: r.content_type_regex ? new RegExp(r.content_type_regex, "i") : undefined,
+    _queryRe: r.query_regex ? new RegExp(r.query_regex) : undefined,
+  }));
+}
+
+function compileRate(rules: RateLimitRule[] = []): CompiledRate[] {
+  return rules.map((r) => ({ ...r, _pathRe: r.path_regex ? new RegExp(r.path_regex) : undefined }));
+}
+
+export interface RequestCtx {
+  host: string;
+  path: string;
+  method: string;
+  query: string;
+  country?: string;
+  asn?: number;
+  asnOrg?: string;
+  ua: string;
+  tlsVersion?: string;
+  httpProtocol?: string;
+  contentType: string;
+  contentLength: number | null;
+  headers: Headers;
+}
+
+// Explicit TLS version ordering — never lexicographic string compare.
+const TLS_ORDER: Record<string, number> = {
+  SSLv3: 0,
+  "TLSv1": 1,
+  "TLSv1.0": 1,
+  "TLSv1.1": 2,
+  "TLSv1.2": 3,
+  "TLSv1.3": 4,
+};
+
+export function tlsBelow(version: string | undefined, min: string): boolean {
+  if (!version) return false;
+  const v = TLS_ORDER[version];
+  const m = TLS_ORDER[min];
+  if (v === undefined || m === undefined) return false; // unknown -> don't match
+  return v < m;
+}
+
+function matchRule(rule: CompiledRule, ctx: RequestCtx): boolean {
+  if (rule.host && rule.host !== ctx.host) return false;
+  if (rule.path && rule.path !== ctx.path) return false;
+  if (rule.path_prefix && !ctx.path.startsWith(rule.path_prefix)) return false;
+  if (rule.path_not_prefix && ctx.path.startsWith(rule.path_not_prefix)) return false;
+  if (rule._pathRe && !rule._pathRe.test(ctx.path)) return false;
+  if (rule._pathNotRe && rule._pathNotRe.test(ctx.path)) return false;
+  if (rule.method && rule.method !== ctx.method) return false;
+  if (rule.methods && !rule.methods.includes(ctx.method)) return false;
+  if (rule.method_not_in && rule.method_not_in.includes(ctx.method)) return false;
+  if (rule.country && rule.country !== ctx.country) return false;
+  if (rule.countries && !rule.countries.includes(ctx.country ?? "")) return false;
+  if (rule.asn !== undefined && rule.asn !== ctx.asn) return false;
+  if (rule.asns && !rule.asns.includes(ctx.asn ?? -1)) return false;
+  if (rule.asn_org && !(ctx.asnOrg ?? "").toLowerCase().includes(rule.asn_org.toLowerCase())) return false;
+  if (rule.asn_orgs?.length && !rule.asn_orgs.some((o) => (ctx.asnOrg ?? "").toLowerCase().includes(o.toLowerCase()))) return false;
+  if (rule._asnOrgRe && !rule._asnOrgRe.test(ctx.asnOrg ?? "")) return false;
+  if (rule.ua_contains && !ctx.ua.toLowerCase().includes(rule.ua_contains.toLowerCase())) return false;
+  if (rule._uaRe && !rule._uaRe.test(ctx.ua)) return false;
+  if (rule.require_headers?.some((h) => !ctx.headers.get(h))) return false;
+  if (rule.forbid_headers?.some((h) => ctx.headers.get(h))) return false;
+  if (rule.content_type_contains && !ctx.contentType.toLowerCase().includes(rule.content_type_contains.toLowerCase())) return false;
+  if (rule._ctRe && !rule._ctRe.test(ctx.contentType)) return false;
+  if (rule.max_content_length !== undefined && (ctx.contentLength ?? 0) > rule.max_content_length) return false;
+  if (rule._queryRe && !rule._queryRe.test(ctx.query)) return false;
+  if (rule.tls_below && !tlsBelow(ctx.tlsVersion, rule.tls_below)) return false;
+  return true;
+}
+
+function matchRate(rule: CompiledRate, ctx: RequestCtx): boolean {
+  if (rule.host && rule.host !== ctx.host) return false;
+  if (rule.path_prefix && !ctx.path.startsWith(rule.path_prefix)) return false;
+  if (rule._pathRe && !rule._pathRe.test(ctx.path)) return false;
+  return true;
+}
+
+const raw = parse(rulesYaml) as Policy;
+
+export const policy: Policy & {
+  _allow: CompiledRule[];
+  _block: CompiledRule[];
+  _mandatory: CompiledRule[];
+  _challenge: CompiledRule[];
+  _rates: CompiledRate[];
+} = {
+  ...raw,
+  _allow: compile(raw.allow),
+  _block: compile((raw.block ?? []).filter((r) => !r.mandatory)),
+  _mandatory: compile((raw.block ?? []).filter((r) => r.mandatory)),
+  _challenge: compile(raw.challenge),
+  _rates: compileRate(raw.rate_limits),
+};
+
+export function findRule(rules: CompiledRule[], ctx: RequestCtx): CompiledRule | null {
+  return rules.find((r) => matchRule(r, ctx)) ?? null;
+}
+
+export function findRateRule(rules: CompiledRate[], ctx: RequestCtx): CompiledRate | null {
+  return rules.find((r) => matchRate(r, ctx)) ?? null;
+}

@@ -3,9 +3,23 @@
   "name": "shadow-fiend",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-24",
+  "rules": [
+    { "type": "Text", "globs": ["**/*.yaml"], "fallthrough": true }
+  ],
   "workers_dev": false,
   "routes": [
-    { "pattern": "shadow-fiend.home-security.uk", "custom_domain": true }
+    { "pattern": "shadow-fiend.home-security.uk", "custom_domain": true },
+    { "pattern": "gondar.home-security.uk", "custom_domain": true }
+  ],
+  "services": [
+    { "binding": "BLOCKLIST", "service": "ip-blocklist-adder" },
+    { "binding": "GONDAR", "service": "gondar-v2" }
+  ],
+  "kv_namespaces": [
+    { "binding": "BANLIST", "id": "0c23bbeeebe3413697ed9007a75ecc96" }
+  ],
+  "ratelimits": [
+    { "name": "RATE_LIMITS", "namespace_id": "shadow-fiend", "simple": { "limit": 20, "period": 60 } }
   ],
   "observability": {
     "logs": {
