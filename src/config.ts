@@ -56,7 +56,6 @@ export interface NetworkIntelligence {
 
 // Reserved for Phase B — parsed but not yet enforced.
 export type BehaviorConfig = Record<string, unknown>;
-export type AppSecurityConfig = Record<string, unknown>;
 
 export interface Policy {
   version: number;
@@ -68,7 +67,6 @@ export interface Policy {
   rate_limits: RateLimitRule[];
   network_intelligence?: NetworkIntelligence;
   behavior?: BehaviorConfig;
-  application_security?: AppSecurityConfig;
 }
 
 interface CompiledRule extends Rule {

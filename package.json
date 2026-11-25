@@ -9,9 +9,11 @@
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
     "test": "node --test",
-    "validate": "bash scripts/workspace-validate.sh"
+    "validate": "bash scripts/workspace-validate.sh",
+    "validate:rules": "node scripts/validate-rules.mjs"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "typescript": "^5.9.3",
     "wrangler": "^4.45.0"
   },

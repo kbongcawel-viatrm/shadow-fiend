@@ -5,6 +5,7 @@ export interface Env {
   O2_AUTH: string; // "Basic <base64(user:pass)>"
   ACCESS_CLIENT_ID: string;
   ACCESS_CLIENT_SECRET: string;
+  DEBUG_KEY?: string; // shared secret for /debug/o2 query passthrough
   MODE?: string; // legacy override; rules.yaml `mode` is authoritative
   RATE_LIMITS?: { limit(opts: { key: string }): Promise<{ success: boolean }> };
   BANLIST?: { get(key: string): Promise<string | null>; put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void> };
@@ -89,9 +90,29 @@ function evalNetwork(ctx: RequestCtx): { deny: RuleHit | null; monitor: RuleHit 
   return { deny: null, monitor: null };
 }
 
+async function postO2(env: Env, stream: string, records: unknown[]) {
+  try {
+    await fetch(`${env.O2_BASE}/${stream}/_json`, {
+      method: "POST",
+      headers: {
+        Authorization: env.O2_AUTH,
+        "CF-Access-Client-Id": env.ACCESS_CLIENT_ID,
+        "CF-Access-Client-Secret": env.ACCESS_CLIENT_SECRET,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(records),
+    });
+  } catch {
+    // never break traffic for logging
+  }
+}
+
 // Persistent ban mirror: KV banlist is the fast enforcement layer; the CF
 // List (via ip-blocklist-adder service binding) is the consolidated record
 // all ban sources write to. Fire-and-forget — never blocks the request path.
+// Every push emits one `decision: "banned"` record to the dedicated
+// suricata_ip_blocklist stream (kept separate from request telemetry;
+// mirrors the Gateway list name — the consolidated ban record).
 function pushBan(
   env: Env,
   ctx: { waitUntil(promise: Promise<unknown>): void },
@@ -104,10 +125,41 @@ function pushBan(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ip, comment }),
-    }).then((res) => {
+    }).then(async (res) => {
       if (!res.ok) console.warn(`blocklist push failed: ${res.status}`);
+      await postO2(env, "suricata_ip_blocklist", [{
+        _timestamp: Date.now() * 1000,
+        datetime: new Date().toISOString(),
+        layer: "worker",
+        decision: "banned",
+        reason: comment,
+        mode: policy.mode,
+        ip,
+        blocklist_push_status: res.status,
+      }]);
     }).catch(() => {}),
   );
+}
+
+// Client IP: this zone does not emit cf-connecting-ip/x-forwarded-for at the
+// Worker layer (verified via /debug/headers); x-real-ip carries the real IP.
+function clientIp(request: Request): string | null {
+  return (
+    request.headers.get("cf-connecting-ip") ??
+    request.headers.get("x-real-ip") ??
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    null
+  );
+}
+
+// Debug helper: push an explicit IP (or the requester's own) — the same target
+// pushBan would ban — without needing a rate-limit trip or enforce mode.
+function pushBan02(
+  env: Env,
+  execCtx: { waitUntil(promise: Promise<unknown>): void },
+  ip: string | null,
+) {
+  pushBan(env, execCtx, ip ?? "unknown", "shadow-fiend debug self-ban");
 }
 
 async function evaluate(
@@ -117,7 +169,7 @@ async function evaluate(
   enforce: boolean,
 ): Promise<RuleHit> {
   const ctx = requestCtx(request);
-  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  const ip = clientIp(request) ?? "unknown";
 
   // 1. mandatory blocks — cannot be bypassed by allow rules
   const mandatory = findRule(policy._mandatory, ctx);
@@ -220,25 +272,12 @@ async function logDecision(env: Env, request: Request, hit: RuleHit) {
     path: url.pathname,
     method: request.method,
     ray_id: request.headers.get("cf-ray"),
-    ip: request.headers.get("cf-connecting-ip"),
+    ip: clientIp(request),
     ua: request.headers.get("user-agent")?.slice(0, 256) ?? null,
     referer: request.headers.get("referer")?.slice(0, 256) ?? null,
     cf: cfSignals(request),
   };
-  try {
-    await fetch(`${env.O2_BASE}/shadow_fiend/_json`, {
-      method: "POST",
-      headers: {
-        Authorization: env.O2_AUTH,
-        "CF-Access-Client-Id": env.ACCESS_CLIENT_ID,
-        "CF-Access-Client-Secret": env.ACCESS_CLIENT_SECRET,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify([record]),
-    });
-  } catch {
-    // never break traffic for logging
-  }
+  await postO2(env, "shadow_fiend", [record]);
 }
 
 export default {
@@ -247,6 +286,74 @@ export default {
     env: Env,
     ctx: { waitUntil(promise: Promise<unknown>): void },
   ): Promise<Response> {
+    const url = new URL(request.url);
+    // Debug passthrough: GET /debug/o2?sql=<urlencoded> — proxies O2 _search
+    // using the same creds/egress as logDecision. Guarded by DEBUG_KEY secret.
+    if (url.pathname === "/debug/o2") {
+      if (!env.DEBUG_KEY || request.headers.get("x-debug-key") !== env.DEBUG_KEY) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      const sql = url.searchParams.get("sql") ?? "SELECT * FROM \"shadow_fiend\" ORDER BY _timestamp DESC LIMIT 10";
+      const now = Date.now() * 1000;
+      const day = now - 24 * 3600 * 1_000_000;
+      const res = await fetch(`${env.O2_BASE}/_search?type=logs`, {
+        method: "POST",
+        headers: {
+          Authorization: env.O2_AUTH,
+          "CF-Access-Client-Id": env.ACCESS_CLIENT_ID,
+          "CF-Access-Client-Secret": env.ACCESS_CLIENT_SECRET,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          query: { sql, start_time: day, end_time: now, from: 0, size: 50 },
+          search_type: "ui",
+        }),
+      });
+      return new Response(res.body, { status: res.status, headers: { "content-type": "application/json" } });
+    }
+    // Debug O2 API passthrough: /debug/o2api?path=/dashboards[&method=POST]
+    // — proxies arbitrary O2 API calls (same creds/egress as logDecision).
+    // Body is forwarded verbatim. Guarded by DEBUG_KEY secret.
+    if (url.pathname === "/debug/o2api") {
+      if (!env.DEBUG_KEY || request.headers.get("x-debug-key") !== env.DEBUG_KEY) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      const path = url.searchParams.get("path");
+      if (!path || !path.startsWith("/") || path.includes("..")) {
+        return new Response("bad path", { status: 400 });
+      }
+      const method = url.searchParams.get("method") ?? "GET";
+      const res = await fetch(`${env.O2_BASE}${path}`, {
+        method,
+        headers: {
+          Authorization: env.O2_AUTH,
+          "CF-Access-Client-Id": env.ACCESS_CLIENT_ID,
+          "CF-Access-Client-Secret": env.ACCESS_CLIENT_SECRET,
+          "Content-Type": "application/json",
+        },
+        body: method === "GET" || method === "HEAD" ? undefined : await request.text(),
+      });
+      return new Response(res.body, { status: res.status, headers: { "content-type": "application/json" } });
+    }
+    // Debug header echo: GET /debug/headers — dumps all request headers.
+    if (url.pathname === "/debug/headers") {
+      if (!env.DEBUG_KEY || request.headers.get("x-debug-key") !== env.DEBUG_KEY) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      const headers: Record<string, string> = {};
+      request.headers.forEach((v, k) => { headers[k] = v; });
+      return Response.json(headers);
+    }
+    // Debug self-ban: GET /debug/ban — pushes the caller's own IP to the
+    // blocklist via the same path a real rate-limit ban would take.
+    if (url.pathname === "/debug/ban") {
+      if (!env.DEBUG_KEY || request.headers.get("x-debug-key") !== env.DEBUG_KEY) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      const target = url.searchParams.get("ip") ?? clientIp(request);
+      pushBan02(env, ctx, target);
+      return Response.json({ ok: true, ip: target });
+    }
     const enforce = policy.mode === "enforce" || env.MODE === "enforce";
     const hit = await evaluate(env, request, ctx, enforce);
     ctx.waitUntil(logDecision(env, request, hit));
@@ -265,7 +372,6 @@ export default {
         return new Response("Too Many Requests", { status: 429 });
       }
     }
-    const url = new URL(request.url);
     if (url.hostname === "shadow-fiend.home-security.uk") {
       return new Response("shadow-fiend: policy engine active\n", {
         headers: { "content-type": "text/plain" },

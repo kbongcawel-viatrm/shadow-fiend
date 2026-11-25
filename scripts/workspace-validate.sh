@@ -71,6 +71,9 @@ npm test
 printf '\n==> Running TypeScript type-check\n'
 npm run typecheck
 
+printf '\n==> Linting rules.yaml policy\n'
+npm run validate:rules
+
 printf '\n==> Running application build\n'
 npm run build
 

@@ -8,3 +8,6 @@ dist/
 coverage/
 *.swp
 *.swo
+rules/sigma_all_rules/
+rules/sigma_all_rules.zip
+rules/sigma-generated.yaml
