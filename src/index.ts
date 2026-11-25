@@ -11,15 +11,13 @@ export interface Env {
   BANLIST?: { get(key: string): Promise<string | null>; put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void> };
   BLOCKLIST?: { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
   GONDAR?: { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
-  BIO?: { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
   V2?: { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
 }
 
 // Hostname -> service binding that serves the real app. shadow-fiend holds the
 // custom domain; the binding forwards the untouched request worker-to-worker.
-const BACKENDS: Record<string, "GONDAR" | "BIO" | "V2"> = {
+const BACKENDS: Record<string, "GONDAR" | "V2"> = {
   "gondar.home-security.uk": "GONDAR",
-  "bio.home-security.uk": "BIO",
   "v2.home-security.uk": "V2",
 };
 
@@ -466,7 +464,7 @@ export default {
         {
           headers: {
             "content-type": "text/html; charset=utf-8",
-            "content-security-policy": "default-src 'self'; script-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: https://devin.ai; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+            "content-security-policy": "default-src 'self'; script-src 'none'; style-src 'sha256-5JeRnEOus+2mvsYY+W1c81fvEEnZXlVXKPLECM87w98='; img-src 'self' data: https://devin.ai; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
             "x-content-type-options": "nosniff",
             "x-frame-options": "DENY",
             "referrer-policy": "no-referrer",

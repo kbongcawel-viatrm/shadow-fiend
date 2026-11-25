@@ -10,13 +10,11 @@
   "routes": [
     { "pattern": "shadow-fiend.home-security.uk", "custom_domain": true },
     { "pattern": "gondar.home-security.uk", "custom_domain": true },
-    { "pattern": "bio.home-security.uk", "custom_domain": true },
     { "pattern": "v2.home-security.uk", "custom_domain": true }
   ],
   "services": [
     { "binding": "BLOCKLIST", "service": "ip-blocklist-adder" },
     { "binding": "GONDAR", "service": "gondar-v2" },
-    { "binding": "BIO", "service": "kevin-bongcawel-portfolio" },
     { "binding": "V2", "service": "v2-home-security-uk" }
   ],
   "kv_namespaces": [
