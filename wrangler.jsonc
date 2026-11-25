@@ -1,7 +1,21 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "cloudflare-app",
+  "name": "shadow-fiend",
   "main": "src/index.ts",
-  "compatibility_date": "2026-11-23",
-  "workers_dev": true
+  "compatibility_date": "2026-11-24",
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "shadow-fiend.home-security.uk", "custom_domain": true }
+  ],
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    }
+  },
+  "vars": {
+    "O2_BASE": "https://natures-prophet.home-security.uk/api/default",
+    "CF_ACCOUNT_ID": "7e1714b3d1b32fcaad4a5029c638cde4",
+    "MODE": "monitor"
+  }
 }
