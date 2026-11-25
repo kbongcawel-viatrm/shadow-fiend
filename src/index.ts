@@ -471,6 +471,8 @@ export default {
             "x-frame-options": "DENY",
             "referrer-policy": "no-referrer",
             "cache-control": "public, max-age=300",
+            "cross-origin-opener-policy": "same-origin",
+            "cross-origin-resource-policy": "same-origin",
           },
         },
       );
