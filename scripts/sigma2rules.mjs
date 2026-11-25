@@ -12,6 +12,14 @@ import { readdirSync, readFileSync, writeFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import YAML from "yaml";
 
+// A rule needs at least one discriminating matcher — method(s) alone would
+// match every request using that method (seen: keywords dropped from AND
+// leaving methods:[GET] = match-all-GET).
+const METHOD_ONLY = new Set(["method", "methods", "method_not_in"]);
+function hasRealMatcher(fields) {
+  return Object.keys(fields).some((k) => !METHOD_ONLY.has(k));
+}
+
 const IN_DIR = process.argv[2] ?? "rules/sigma_all_rules/rules/web";
 const OUT = process.argv[3] ?? "rules/sigma-generated.yaml";
 
@@ -260,7 +268,8 @@ for (const file of walk(IN_DIR)) {
       }
       warns.push(...r.warnings);
     }
-    rules.push(makeRule(doc, merged, warns, meta + fpNote, "and"));
+    if (hasRealMatcher(merged)) rules.push(makeRule(doc, merged, warns, meta + fpNote, "and"));
+    else skipped.push([file, "AND-selection reduced to method-only (dropped keywords) — no discriminating matcher"]);
   } else {
     // single or OR: one rule per selection
     for (const s of sels) {
@@ -278,8 +287,8 @@ for (const file of walk(IN_DIR)) {
         continue;
       }
       const r = selectionToFields(s);
-      if (Object.keys(r.fields).length === 0) {
-        skipped.push([file, `selection produced no fields (${r.warnings.join("; ")})`]);
+      if (!hasRealMatcher(r.fields)) {
+        skipped.push([file, `selection produced no discriminating fields (${r.warnings.join("; ")})`]);
         continue;
       }
       rules.push(makeRule(doc, r.fields, r.warnings, meta + fpNote, cond.kind));

@@ -5,6 +5,7 @@ import rulesYaml from "../rules.yaml";
 export interface Rule {
   id: string;
   description?: string;
+  enabled?: boolean; // false = parsed but skipped — per-rule rollout switch
   mandatory?: boolean; // true = evaluated before allow; cannot be bypassed
   host?: string;
   path?: string;
@@ -36,6 +37,7 @@ export interface Rule {
 export interface RateLimitRule {
   id: string;
   description?: string;
+  enabled?: boolean;
   host?: string;
   path_prefix?: string;
   path_regex?: string;
@@ -131,6 +133,7 @@ export function tlsBelow(version: string | undefined, min: string): boolean {
 }
 
 function matchRule(rule: CompiledRule, ctx: RequestCtx): boolean {
+  if (rule.enabled === false) return false;
   if (rule.host && rule.host !== ctx.host) return false;
   if (rule.path && rule.path !== ctx.path) return false;
   if (rule.path_prefix && !ctx.path.startsWith(rule.path_prefix)) return false;
@@ -160,6 +163,7 @@ function matchRule(rule: CompiledRule, ctx: RequestCtx): boolean {
 }
 
 function matchRate(rule: CompiledRate, ctx: RequestCtx): boolean {
+  if (rule.enabled === false) return false;
   if (rule.host && rule.host !== ctx.host) return false;
   if (rule.path_prefix && !ctx.path.startsWith(rule.path_prefix)) return false;
   if (rule._pathRe && !rule._pathRe.test(ctx.path)) return false;
@@ -185,6 +189,16 @@ export const policy: Policy & {
 
 export function findRule(rules: CompiledRule[], ctx: RequestCtx): CompiledRule | null {
   return rules.find((r) => matchRule(r, ctx)) ?? null;
+}
+
+// Monitor mode: collect EVERY matching rule, not just the first — otherwise
+// overlapping hits are invisible during the FP-baseline phase.
+export function findAllRules(rules: CompiledRule[], ctx: RequestCtx): CompiledRule[] {
+  return rules.filter((r) => matchRule(r, ctx));
+}
+
+export function findAllRate(rules: CompiledRate[], ctx: RequestCtx): CompiledRate[] {
+  return rules.filter((r) => matchRate(r, ctx));
 }
 
 export function findRateRule(rules: CompiledRate[], ctx: RequestCtx): CompiledRate | null {
