@@ -1,4 +1,5 @@
 import { LOGO_PNG_B64 } from "./logo";
+import { evalRequest, evalResponse, type AgenticHit } from "./agentic";
 import { policy, findRule, findRateRule, findAllRules, findAllRate, tlsBelow, isTrustedIp, type RequestCtx } from "./config";
 
 export interface Env {
@@ -358,6 +359,127 @@ async function logDecision(env: Env, request: Request, hit: RuleHit) {
   await logDecisions(env, request, [hit]);
 }
 
+// ---------------------------------------------------------------- agentic rules
+// ThreatDefence agentic-attack-detections (src/agentic-rules.json). Request
+// hits map confidence -> decision (high=block, medium=challenge, low=log).
+// Response hits are intel only (e.g. framework indicators leaking in OUR
+// responses) — logged, never enforced.
+
+const BODY_CAP = 256 * 1024;
+const RESP_CAP = 512 * 1024;
+
+async function readBodyCapped(request: Request, cap: number): Promise<string> {
+  if (!request.body || ["GET", "HEAD"].includes(request.method)) return "";
+  const len = Number(request.headers.get("content-length") ?? 0);
+  if (len > cap) return ""; // too big to buffer — skip body matching
+  try {
+    const buf = await request.clone().arrayBuffer();
+    if (buf.byteLength > cap) return "";
+    return new TextDecoder("utf-8", { fatal: false }).decode(buf);
+  } catch {
+    return "";
+  }
+}
+
+function headersBuf(headers: Headers, namesOnly: boolean): string[] {
+  const out: string[] = [];
+  headers.forEach((v, k) => {
+    out.push(namesOnly ? k : `${k}: ${v}`);
+  });
+  return out;
+}
+
+async function agenticRequestHits(request: Request): Promise<AgenticHit[]> {
+  const url = new URL(request.url);
+  const body = await readBodyCapped(request, BODY_CAP);
+  const ip = clientIp(request) ?? "unknown";
+  const port = Number(url.port) || (url.protocol === "https:" ? 443 : 80);
+  const ev: Record<string, string[]> = {
+    "http.uri": [url.pathname + url.search],
+    "http.user_agent": request.headers.get("user-agent") ? [request.headers.get("user-agent")!] : [],
+    "http.host": [url.hostname],
+    "http.method": [request.method],
+    "http.request_body": body ? [body] : [],
+    "http.header": headersBuf(request.headers, false),
+    "http.header_names": headersBuf(request.headers, true),
+    "http.cookie": request.headers.get("cookie") ? [request.headers.get("cookie")!] : [],
+  };
+  return evalRequest(ev, ip, port);
+}
+
+function agenticDecision(hits: AgenticHit[]): RuleHit | null {
+  if (hits.some((h) => h.confidence === "high")) {
+    const h = hits.find((x) => x.confidence === "high")!;
+    return { rule_id: `agentic:${h.sid}`, decision: "block", reason: h.msg };
+  }
+  if (hits.some((h) => h.confidence === "medium")) {
+    const h = hits.find((x) => x.confidence === "medium")!;
+    return { rule_id: `agentic:${h.sid}`, decision: "challenge", reason: h.msg };
+  }
+  return null;
+}
+
+async function logAgentic(env: Env, request: Request, hits: AgenticHit[], phase: "request" | "response") {
+  if (!hits.length) return;
+  const url = new URL(request.url);
+  await postO2(env, "shadow_fiend", hits.map((h) => ({
+    _timestamp: Date.now() * 1000,
+    datetime: new Date().toISOString(),
+    layer: "worker",
+    rule_id: `agentic:${phase}:${h.sid}`,
+    decision: "allow",
+    reason: `${phase} hit (${h.confidence || "?"}): ${h.msg}`,
+    mode: policy.mode,
+    host: url.hostname,
+    path: url.pathname,
+    method: request.method,
+    ray_id: request.headers.get("cf-ray"),
+    ip: clientIp(request),
+    ua: request.headers.get("user-agent")?.slice(0, 256) ?? null,
+    agentic_source: h.source,
+  })));
+}
+
+async function inspectResponse(env: Env, request: Request, res: Response, ctx: { waitUntil(p: Promise<unknown>): void }) {
+  const declared = Number(res.headers.get("content-length") ?? 0);
+  if (declared > RESP_CAP) return res;
+  // Inspect a clone so the original response stream stays intact; bail out
+  // (cancel clone) if the body exceeds the cap.
+  const clone = res.clone();
+  let body = "";
+  try {
+    const reader = clone.body?.getReader();
+    if (!reader) return res;
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > RESP_CAP) { await reader.cancel(); return res; }
+      chunks.push(value);
+    }
+    const buf = new Uint8Array(total);
+    let off = 0;
+    for (const c of chunks) { buf.set(c, off); off += c.byteLength; }
+    body = new TextDecoder("utf-8", { fatal: false }).decode(buf);
+  } catch {
+    return res;
+  }
+  const url = new URL(request.url);
+  const port = Number(url.port) || (url.protocol === "https:" ? 443 : 80);
+  const ev: Record<string, string[]> = {
+    "http.stat_code": [String(res.status)],
+    "http.server": res.headers.get("server") ? [res.headers.get("server")!] : [],
+    "http.response_body": body ? [body] : [],
+    "http.header": headersBuf(res.headers, false),
+    "http.header_names": headersBuf(res.headers, true),
+  };
+  const hits = evalResponse(ev, clientIp(request) ?? "unknown", port);
+  if (hits.length) ctx.waitUntil(logAgentic(env, request, hits, "response"));
+  return res;
+}
+
 export default {
   async fetch(
     request: Request,
@@ -433,6 +555,20 @@ export default {
       return Response.json({ ok: true, ip: target });
     }
     const enforce = policy.mode === "enforce" || env.MODE === "enforce";
+
+    // agentic-attack-detections: signature hits act before the policy
+    // pipeline — high confidence blocks, medium challenges, low logs only.
+    const aHits = await agenticRequestHits(request);
+    if (aHits.length) ctx.waitUntil(logAgentic(env, request, aHits, "request"));
+    const aDecision = enforce ? agenticDecision(aHits) : null;
+    if (aDecision) {
+      ctx.waitUntil(logDecision(env, request, aDecision));
+      if (aDecision.decision === "block") {
+        return new Response("Forbidden", { status: 403 });
+      }
+      return new Response("Challenge required", { status: 403 });
+    }
+
     if (enforce) {
       const hit = await evaluate(env, request, ctx, true);
       ctx.waitUntil(logDecision(env, request, hit));
@@ -483,6 +619,7 @@ export default {
       );
     }
     const backend = BACKENDS[url.hostname] ? env[BACKENDS[url.hostname]] : undefined;
-    return backend ? backend.fetch(request) : fetch(request);
+    const res = backend ? await backend.fetch(request) : await fetch(request);
+    return inspectResponse(env, request, res, ctx);
   },
 };
