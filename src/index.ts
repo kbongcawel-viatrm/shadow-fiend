@@ -610,16 +610,17 @@ export default {
     const enforce = policy.mode === "enforce" || env.MODE === "enforce";
 
     // agentic-attack-detections: signature hits act before the policy
-    // pipeline — high confidence blocks, medium challenges, low logs only.
+    // pipeline — high confidence always blocks; medium challenges only in
+    // enforce mode; low logs only. Independent of rules.yaml `mode` so the
+    // agentic layer can enforce while the YAML policy stays in monitor.
     const aHits = await agenticRequestHits(request, env);
     if (aHits.length) ctx.waitUntil(logAgentic(env, request, aHits, "request"));
-    const aDecision = enforce ? agenticDecision(aHits) : null;
+    const aDecision = agenticDecision(aHits);
     if (aDecision) {
       ctx.waitUntil(logDecision(env, request, aDecision));
-      if (aDecision.decision === "block") {
-        return new Response("Forbidden", { status: 403 });
+      if (aDecision.decision === "block" || enforce) {
+        return new Response(aDecision.decision === "block" ? "Forbidden" : "Challenge required", { status: 403 });
       }
-      return new Response("Challenge required", { status: 403 });
     }
 
     if (enforce) {
