@@ -12,6 +12,8 @@ Env:
   AAD_REPO    rules repo root (default: sibling suricata checkout guess)
   AAD_DEVIN   dir containing retrohunt.py (default: AAD_REPO/../agentic/devin
               or the known workspace path)
+  JSON_OUT    JSON output path; "none" skips it (default: src/agentic-rules.json)
+  PY_OUT      optional path for the Python-literal variant (rules_data.py)
 """
 import json
 import os
@@ -119,10 +121,12 @@ def export():
         "response": response_rules,
         "ip": ip_rules,
     }
-    OUT.write_text(json.dumps(out, separators=(",", ":")))
+    json_out = os.environ.get("JSON_OUT", str(OUT))
+    if json_out.lower() != "none":
+        Path(json_out).write_text(json.dumps(out, separators=(",", ":")))
+        print(f"-> {json_out} ({Path(json_out).stat().st_size} bytes)")
     print(f"request rules: {len(request_rules)}  response rules: {len(response_rules)}  "
           f"ip rules: {len(ip_rules)}  skipped(field)={skipped['field']} skipped(empty)={skipped['empty']}")
-    print(f"-> {OUT} ({OUT.stat().st_size} bytes)")
 
     # Python-Worker variant: same data as a .py module literal (no json import
     # needed inside Pyodide). Path via --py-out.
