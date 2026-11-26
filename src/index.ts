@@ -112,7 +112,7 @@ function evalNetwork(ctx: RequestCtx): { deny: RuleHit | null; monitor: RuleHit 
 
 async function postO2(env: Env, stream: string, records: unknown[]) {
   try {
-    await fetch(`${env.O2_BASE}/${stream}/_json`, {
+    const res = await fetch(`${env.O2_BASE}/${stream}/_json`, {
       method: "POST",
       headers: {
         Authorization: env.O2_AUTH,
@@ -122,8 +122,10 @@ async function postO2(env: Env, stream: string, records: unknown[]) {
       },
       body: JSON.stringify(records),
     });
-  } catch {
+    if (!res.ok) console.warn(`o2 post ${stream} failed: ${res.status}`);
+  } catch (e) {
     // never break traffic for logging
+    console.warn(`o2 post ${stream} error: ${e}`);
   }
 }
 
@@ -560,7 +562,9 @@ async function aggregateHourly(env: Env) {
     },
     body: JSON.stringify({
       query: {
-        sql: 'SELECT decision, host, rule_id, reason FROM "shadow_fiend"',
+        sql: 'SELECT decision, host, rule_id, reason, '
+          + 'COALESCE(public_ip, src_ip, ip) AS client_ip, '
+          + 'cf_country, path, method FROM "shadow_fiend"',
         start_time: startUs,
         end_time: endUs,
       },
@@ -584,11 +588,17 @@ async function aggregateHourly(env: Env) {
   const byHost: Record<string, number> = {};
   const byRule: Record<string, number> = {};
   const byReason: Record<string, number> = {};
+  const byIp: Record<string, number> = {};
+  const byCountry: Record<string, number> = {};
+  const byPath: Record<string, number> = {};
   for (const h of hits) {
     bump(byDecision, h.decision);
     bump(byHost, h.host);
     bump(byRule, h.rule_id);
     bump(byReason, h.reason);
+    bump(byIp, h.client_ip);
+    bump(byCountry, h.cf_country);
+    bump(byPath, h.path);
   }
   const top = (m: Record<string, number>, n = 10) =>
     Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, n);
@@ -600,8 +610,16 @@ async function aggregateHourly(env: Env) {
     total: hits.length,
     by_decision: byDecision,
     by_host: Object.fromEntries(top(byHost)),
+    by_ip: Object.fromEntries(top(byIp, 20)),
+    by_country: byCountry,
+    by_method: (() => {
+      const m: Record<string, number> = {};
+      for (const h of hits) bump(m, h.method);
+      return m;
+    })(),
     top_rules: top(byRule),
     top_reasons: top(byReason, 5),
+    top_paths: top(byPath, 10),
   }]);
 }
 
