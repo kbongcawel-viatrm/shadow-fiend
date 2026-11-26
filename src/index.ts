@@ -335,6 +335,7 @@ function loggedHeaders(request: Request): Record<string, string> {
 
 function decisionRecord(request: Request, hit: RuleHit): Record<string, unknown> {
   const url = new URL(request.url);
+  const ip = clientIp(request);
   return {
     _timestamp: Date.now() * 1000,
     datetime: new Date().toISOString(),
@@ -347,7 +348,9 @@ function decisionRecord(request: Request, hit: RuleHit): Record<string, unknown>
     path: url.pathname,
     method: request.method,
     ray_id: request.headers.get("cf-ray"),
-    ip: clientIp(request),
+    ip,
+    src_ip: ip,
+    public_ip: ip,
     ua: request.headers.get("user-agent")?.slice(0, 256) ?? null,
     referer: request.headers.get("referer")?.slice(0, 256) ?? null,
     headers: loggedHeaders(request),
@@ -451,6 +454,7 @@ function agenticDecision(hits: AgenticHit[]): RuleHit | null {
 async function logAgentic(env: Env, request: Request, hits: AgenticHit[], phase: "request" | "response") {
   if (!hits.length) return;
   const url = new URL(request.url);
+  const ip = clientIp(request);
   await postO2(env, "shadow_fiend", hits.map((h) => ({
     _timestamp: Date.now() * 1000,
     datetime: new Date().toISOString(),
@@ -463,7 +467,9 @@ async function logAgentic(env: Env, request: Request, hits: AgenticHit[], phase:
     path: url.pathname,
     method: request.method,
     ray_id: request.headers.get("cf-ray"),
-    ip: clientIp(request),
+    ip,
+    src_ip: ip,
+    public_ip: ip,
     ua: request.headers.get("user-agent")?.slice(0, 256) ?? null,
     agentic_source: h.source,
   })));
@@ -533,7 +539,76 @@ async function inspectResponse(env: Env, request: Request, res: Response, ctx: {
   return res;
 }
 
+// ---------------------------------------------------------------------------
+// Hourly aggregation: cron at :12 past each hour summarizes the previous
+// clock hour of shadow_fiend decision docs into shadow_fiend_hourly.
+// ---------------------------------------------------------------------------
+async function aggregateHourly(env: Env) {
+  const now = new Date();
+  const hourEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), now.getUTCHours()));
+  const hourStart = new Date(hourEnd.getTime() - 3600_000);
+  const startUs = hourStart.getTime() * 1000;
+  const endUs = hourEnd.getTime() * 1000;
+
+  const res = await fetch(`${env.O2_BASE}/_search?type=logs`, {
+    method: "POST",
+    headers: {
+      Authorization: env.O2_AUTH,
+      "CF-Access-Client-Id": env.ACCESS_CLIENT_ID,
+      "CF-Access-Client-Secret": env.ACCESS_CLIENT_SECRET,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      query: {
+        sql: 'SELECT decision, host, rule_id, reason FROM "shadow_fiend"',
+        start_time: startUs,
+        end_time: endUs,
+      },
+      from: 0,
+      size: 10000,
+    }),
+  });
+  if (!res.ok) {
+    console.warn(`o2 aggregate search failed: ${res.status}`);
+    return;
+  }
+  const data = (await res.json()) as { hits?: Array<Record<string, unknown>> };
+  const hits = data.hits ?? [];
+  if (!hits.length) return;
+
+  const bump = (m: Record<string, number>, k: unknown) => {
+    const key = String(k ?? "unknown");
+    m[key] = (m[key] ?? 0) + 1;
+  };
+  const byDecision: Record<string, number> = {};
+  const byHost: Record<string, number> = {};
+  const byRule: Record<string, number> = {};
+  const byReason: Record<string, number> = {};
+  for (const h of hits) {
+    bump(byDecision, h.decision);
+    bump(byHost, h.host);
+    bump(byRule, h.rule_id);
+    bump(byReason, h.reason);
+  }
+  const top = (m: Record<string, number>, n = 10) =>
+    Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, n);
+
+  await postO2(env, "shadow_fiend_hourly", [{
+    _timestamp: Date.now() * 1000,
+    window_start: hourStart.toISOString(),
+    window_end: hourEnd.toISOString(),
+    total: hits.length,
+    by_decision: byDecision,
+    by_host: Object.fromEntries(top(byHost)),
+    top_rules: top(byRule),
+    top_reasons: top(byReason, 5),
+  }]);
+}
+
 export default {
+  async scheduled(_controller: unknown, env: Env, _ctx: { waitUntil(p: Promise<unknown>): void }) {
+    await aggregateHourly(env);
+  },
   async fetch(
     request: Request,
     env: Env,

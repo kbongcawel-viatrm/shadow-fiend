@@ -7,6 +7,9 @@
     { "type": "Text", "globs": ["**/*.yaml"], "fallthrough": true }
   ],
   "workers_dev": false,
+  "triggers": {
+    "crons": ["12 * * * *"]
+  },
   "routes": [
     { "pattern": "shadow-fiend.home-security.uk", "custom_domain": true },
     { "pattern": "gondar.home-security.uk", "custom_domain": true },
