@@ -14,6 +14,11 @@ export interface Env {
   BLOCKLIST?: { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
   GONDAR?: { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
   V2?: { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
+  // invoker: Python Worker enforcing agentic-attack-detections rules via RPC.
+  INVOKER?: {
+    check(payload: unknown): Promise<AgenticHit[]>;
+    check_response(payload: unknown): Promise<AgenticHit[]>;
+  };
 }
 
 // Hostname -> service binding that serves the real app. shadow-fiend holds the
@@ -381,6 +386,12 @@ async function readBodyCapped(request: Request, cap: number): Promise<string> {
   }
 }
 
+function headersObj(headers: Headers): Record<string, string> {
+  const out: Record<string, string> = {};
+  headers.forEach((v, k) => { out[k] = v; });
+  return out;
+}
+
 function headersBuf(headers: Headers, namesOnly: boolean): string[] {
   const out: string[] = [];
   headers.forEach((v, k) => {
@@ -389,11 +400,29 @@ function headersBuf(headers: Headers, namesOnly: boolean): string[] {
   return out;
 }
 
-async function agenticRequestHits(request: Request): Promise<AgenticHit[]> {
+async function agenticRequestHits(request: Request, env: Env): Promise<AgenticHit[]> {
   const url = new URL(request.url);
   const body = await readBodyCapped(request, BODY_CAP);
   const ip = clientIp(request) ?? "unknown";
   const port = Number(url.port) || (url.protocol === "https:" ? 443 : 80);
+  // Prefer the invoker Python Worker (single source of truth for rules);
+  // fall back to the bundled matcher when the binding is absent (local dev).
+  if (env.INVOKER?.check) {
+    try {
+      return await env.INVOKER.check({
+        method: request.method,
+        path: url.pathname,
+        query: url.search.replace(/^\?/, ""),
+        host: url.hostname,
+        headers: headersObj(request.headers),
+        body,
+        ip,
+        port,
+      });
+    } catch (e) {
+      console.log("invoker check failed, falling back to local matcher", e);
+    }
+  }
   const ev: Record<string, string[]> = {
     "http.uri": [url.pathname + url.search],
     "http.user_agent": request.headers.get("user-agent") ? [request.headers.get("user-agent")!] : [],
@@ -467,15 +496,39 @@ async function inspectResponse(env: Env, request: Request, res: Response, ctx: {
     return res;
   }
   const url = new URL(request.url);
+  const ip = clientIp(request) ?? "unknown";
   const port = Number(url.port) || (url.protocol === "https:" ? 443 : 80);
-  const ev: Record<string, string[]> = {
-    "http.stat_code": [String(res.status)],
-    "http.server": res.headers.get("server") ? [res.headers.get("server")!] : [],
-    "http.response_body": body ? [body] : [],
-    "http.header": headersBuf(res.headers, false),
-    "http.header_names": headersBuf(res.headers, true),
-  };
-  const hits = evalResponse(ev, clientIp(request) ?? "unknown", port);
+  let hits: AgenticHit[];
+  if (env.INVOKER?.check_response) {
+    try {
+      hits = await env.INVOKER.check_response({
+        status: res.status,
+        headers: headersObj(res.headers),
+        body,
+        ip,
+        port,
+        path: url.pathname,
+      });
+    } catch (e) {
+      console.log("invoker check_response failed, falling back", e);
+      hits = evalResponse({
+        "http.stat_code": [String(res.status)],
+        "http.server": res.headers.get("server") ? [res.headers.get("server")!] : [],
+        "http.response_body": body ? [body] : [],
+        "http.header": headersBuf(res.headers, false),
+        "http.header_names": headersBuf(res.headers, true),
+      }, ip, port);
+    }
+  } else {
+    const ev: Record<string, string[]> = {
+      "http.stat_code": [String(res.status)],
+      "http.server": res.headers.get("server") ? [res.headers.get("server")!] : [],
+      "http.response_body": body ? [body] : [],
+      "http.header": headersBuf(res.headers, false),
+      "http.header_names": headersBuf(res.headers, true),
+    };
+    hits = evalResponse(ev, ip, port);
+  }
   if (hits.length) ctx.waitUntil(logAgentic(env, request, hits, "response"));
   return res;
 }
@@ -558,7 +611,7 @@ export default {
 
     // agentic-attack-detections: signature hits act before the policy
     // pipeline — high confidence blocks, medium challenges, low logs only.
-    const aHits = await agenticRequestHits(request);
+    const aHits = await agenticRequestHits(request, env);
     if (aHits.length) ctx.waitUntil(logAgentic(env, request, aHits, "request"));
     const aDecision = enforce ? agenticDecision(aHits) : null;
     if (aDecision) {

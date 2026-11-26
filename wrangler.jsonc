@@ -15,7 +15,8 @@
   "services": [
     { "binding": "BLOCKLIST", "service": "ip-blocklist-adder" },
     { "binding": "GONDAR", "service": "gondar-v2" },
-    { "binding": "V2", "service": "v2-home-security-uk" }
+    { "binding": "V2", "service": "v2-home-security-uk" },
+    { "binding": "INVOKER", "service": "invoker" }
   ],
   "kv_namespaces": [
     { "binding": "BANLIST", "id": "0c23bbeeebe3413697ed9007a75ecc96" }
