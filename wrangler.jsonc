@@ -3,6 +3,11 @@
   "name": "shadow-fiend",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-24",
+  "compatibility_flags": [
+    "no_nodejs_compat",
+    "no_nodejs_compat_v2",
+    "global_fetch_strictly_public"
+  ],
   "rules": [
     { "type": "Text", "globs": ["**/*.yaml"], "fallthrough": true }
   ],
@@ -11,39 +16,55 @@
     "crons": ["12 * * * *"]
   },
   "routes": [
-    { "pattern": "shadow-fiend.home-security.uk", "custom_domain": true },
-    { "pattern": "gondar.home-security.uk", "custom_domain": true },
-    { "pattern": "v2.home-security.uk", "custom_domain": true }
+    { "pattern": "shadow-fiend.home-security.uk", "custom_domain": true }
   ],
-  "services": [
-    { "binding": "BLOCKLIST", "service": "ip-blocklist-adder" },
-    { "binding": "GONDAR", "service": "gondar-v2" },
-    { "binding": "V2", "service": "v2-home-security-uk" },
-    { "binding": "INVOKER", "service": "invoker" }
-  ],
-  "vpc_networks": [
+  "unsafe": {
+    "bindings": [
+      {
+        "name": "BLOCKLIST",
+        "type": "service",
+        "service": "ip-blocklist-adder",
+        "environment": "production"
+      },
+      {
+        "name": "INVOKER",
+        "type": "service",
+        "service": "invoker",
+        "environment": "production"
+      },
+      {
+        "name": "VPC",
+        "type": "vpc_network",
+        "tunnel_id": "b3652c30-51e6-454c-99c6-82d4518fae7f"
+      }
+    ]
+  },
+  "vpc_services": [
     {
-      "binding": "VPC",
-      "tunnel_id": "b3652c30-51e6-454c-99c6-82d4518fae7f",
-      "remote": true
+      "binding": "o2",
+      "service_id": "01a21ad5-343b-7900-a710-1205b4d84795"
     }
   ],
   "kv_namespaces": [
-    { "binding": "BANLIST", "id": "0c23bbeeebe3413697ed9007a75ecc96" }
+    {
+      "binding": "BANLIST",
+      "id": "0c23bbeeebe3413697ed9007a75ecc96"
+    }
   ],
   "ratelimits": [
-    { "name": "RATE_LIMITS", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }
+    {
+      "name": "RATE_LIMITS",
+      "namespace_id": "1001",
+      "simple": {
+        "limit": 20,
+        "period": 60
+      }
+    }
   ],
   "observability": {
     "logs": {
       "enabled": true,
       "invocation_logs": true
     }
-  },
-  "vars": {
-    "O2_BASE": "https://natures-prophet.home-security.uk/api/default",
-    "O2_VPC_BASE": "http://192.168.1.53:5080/api/default",
-    "CF_ACCOUNT_ID": "7e1714b3d1b32fcaad4a5029c638cde4",
-    "MODE": "monitor"
   }
 }

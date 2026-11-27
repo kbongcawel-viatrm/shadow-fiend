@@ -3,7 +3,7 @@ import { evalRequest, evalResponse, type AgenticHit } from "./agentic";
 import { policy, findRule, findRateRule, findAllRules, findAllRate, tlsBelow, isTrustedIp, type RequestCtx } from "./config";
 
 export interface Env {
-  O2_BASE: string;
+  O2_BASE?: string; // public O2 base (secret); fallback only
   O2_VPC_BASE?: string; // private LAN O2 base used when VPC binding is present
   O2_AUTH: string; // "Basic <base64(user:pass)>"
   ACCESS_CLIENT_ID: string;
@@ -13,8 +13,6 @@ export interface Env {
   RATE_LIMITS?: { limit(opts: { key: string }): Promise<{ success: boolean }> };
   BANLIST?: { get(key: string): Promise<string | null>; put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void> };
   BLOCKLIST?: { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
-  GONDAR?: { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
-  V2?: { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
   // invoker: Python Worker enforcing agentic-attack-detections rules via RPC.
   INVOKER?: {
     check(payload: unknown): Promise<AgenticHit[]>;
@@ -23,14 +21,9 @@ export interface Env {
   };
   // Workers VPC network binding — fetch() reaches private LAN hosts via tunnel.
   VPC?: { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
+  // VPC service binding — registered private service (o2-gate shim / O2).
+  o2?: { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
 }
-
-// Hostname -> service binding that serves the real app. shadow-fiend holds the
-// custom domain; the binding forwards the untouched request worker-to-worker.
-const BACKENDS: Record<string, "GONDAR" | "V2"> = {
-  "gondar.home-security.uk": "GONDAR",
-  "v2.home-security.uk": "V2",
-};
 
 type Decision = "allow" | "block" | "challenge" | "rate_limited";
 
@@ -115,8 +108,13 @@ function evalNetwork(ctx: RequestCtx): { deny: RuleHit | null; monitor: RuleHit 
 }
 
 async function postO2(env: Env, stream: string, records: unknown[]) {
+  const base = env.O2_VPC_BASE ?? env.O2_BASE;
+  if (!base) {
+    console.warn(`o2 post ${stream}: no O2 base configured`);
+    return;
+  }
   try {
-    const url = `${env.O2_VPC_BASE ?? env.O2_BASE}/${stream}/_json`;
+    const url = `${base}/${stream}/_json`;
     const init: RequestInit = {
       method: "POST",
       headers: {
@@ -127,10 +125,11 @@ async function postO2(env: Env, stream: string, records: unknown[]) {
       },
       body: JSON.stringify(records),
     };
-    let res = env.VPC ? await env.VPC.fetch(url, init) : await fetch(url, init);
+    const useVpc = !!env.VPC && !!env.O2_VPC_BASE && base === env.O2_VPC_BASE;
+    let res = useVpc ? await env.VPC!.fetch(url, init) : await fetch(url, init);
     // Fallback: if the private path fails, retry via the public route so
     // telemetry is never silently dropped.
-    if (!res.ok && env.VPC && env.O2_VPC_BASE) {
+    if (!res.ok && useVpc && env.O2_BASE) {
       res = await fetch(`${env.O2_BASE}/${stream}/_json`, init);
     }
     if (!res.ok) console.warn(`o2 post ${stream} failed: ${res.status}`);
@@ -563,7 +562,12 @@ async function aggregateHourly(env: Env) {
   const startUs = hourStart.getTime() * 1000;
   const endUs = hourEnd.getTime() * 1000;
 
-  const searchUrl = `${env.O2_VPC_BASE ?? env.O2_BASE}/_search?type=logs`;
+  const o2Base = env.O2_VPC_BASE ?? env.O2_BASE;
+  if (!o2Base) {
+    console.warn("o2 aggregate: no O2 base configured");
+    return;
+  }
+  const searchUrl = `${o2Base}/_search?type=logs`;
   const searchInit: RequestInit = {
     method: "POST",
     headers: {
@@ -584,7 +588,8 @@ async function aggregateHourly(env: Env) {
       size: 10000,
     }),
   };
-  const res = env.VPC ? await env.VPC.fetch(searchUrl, searchInit) : await fetch(searchUrl, searchInit);
+  const useVpc = !!env.VPC && !!env.O2_VPC_BASE && o2Base === env.O2_VPC_BASE;
+  const res = useVpc ? await env.VPC!.fetch(searchUrl, searchInit) : await fetch(searchUrl, searchInit);
   if (!res.ok) {
     console.warn(`o2 aggregate search failed: ${res.status}`);
     return;
@@ -655,7 +660,11 @@ export default {
       const sql = url.searchParams.get("sql") ?? "SELECT * FROM \"shadow_fiend\" ORDER BY _timestamp DESC LIMIT 10";
       const now = Date.now() * 1000;
       const day = now - 24 * 3600 * 1_000_000;
-      const res = await fetch(`${env.O2_BASE}/_search?type=logs`, {
+      const o2Base = env.O2_VPC_BASE ?? env.O2_BASE;
+      if (!o2Base) return new Response("no O2 base configured", { status: 503 });
+      const useVpc = !!env.VPC && !!env.O2_VPC_BASE && o2Base === env.O2_VPC_BASE;
+      const o2Fetch = useVpc ? env.VPC!.fetch.bind(env.VPC) : fetch;
+      const res = await o2Fetch(`${o2Base}/_search?type=logs`, {
         method: "POST",
         headers: {
           Authorization: env.O2_AUTH,
@@ -682,7 +691,11 @@ export default {
         return new Response("bad path", { status: 400 });
       }
       const method = url.searchParams.get("method") ?? "GET";
-      const res = await fetch(`${env.O2_BASE}${path}`, {
+      const o2Base = env.O2_VPC_BASE ?? env.O2_BASE;
+      if (!o2Base) return new Response("no O2 base configured", { status: 503 });
+      const useVpc = !!env.VPC && !!env.O2_VPC_BASE && o2Base === env.O2_VPC_BASE;
+      const o2Fetch = useVpc ? env.VPC!.fetch.bind(env.VPC) : fetch;
+      const res = await o2Fetch(`${o2Base}${path}`, {
         method,
         headers: {
           Authorization: env.O2_AUTH,
@@ -848,8 +861,7 @@ export default {
         },
       );
     }
-    const backend = BACKENDS[url.hostname] ? env[BACKENDS[url.hostname]] : undefined;
-    const res = backend ? await backend.fetch(request) : await fetch(request);
+    const res = await fetch(request);
     return inspectResponse(env, request, res, ctx);
   },
 };
