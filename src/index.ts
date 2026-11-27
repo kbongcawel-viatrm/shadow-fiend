@@ -19,6 +19,8 @@ export interface Env {
     check(payload: unknown): Promise<AgenticHit[]>;
     check_response(payload: unknown): Promise<AgenticHit[]>;
   };
+  // Workers VPC service binding — fetch() reaches private LAN hosts via tunnel.
+  VPC_SERVICE?: { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
 }
 
 // Hostname -> service binding that serves the real app. shadow-fiend holds the
