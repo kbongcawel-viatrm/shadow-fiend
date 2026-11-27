@@ -21,10 +21,10 @@
     { "binding": "V2", "service": "v2-home-security-uk" },
     { "binding": "INVOKER", "service": "invoker" }
   ],
-  "vpc_services": [
+  "vpc_networks": [
     {
-      "binding": "VPC_SERVICE",
-      "service_id": "01a21a2e-2b61-7f51-8330-6dd4870da1e7",
+      "binding": "VPC",
+      "tunnel_id": "b3652c30-51e6-454c-99c6-82d4518fae7f",
       "remote": true
     }
   ],
@@ -42,6 +42,7 @@
   },
   "vars": {
     "O2_BASE": "https://natures-prophet.home-security.uk/api/default",
+    "O2_VPC_BASE": "http://192.168.1.53:5080/api/default",
     "CF_ACCOUNT_ID": "7e1714b3d1b32fcaad4a5029c638cde4",
     "MODE": "monitor"
   }

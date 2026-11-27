@@ -4,6 +4,7 @@ import { policy, findRule, findRateRule, findAllRules, findAllRate, tlsBelow, is
 
 export interface Env {
   O2_BASE: string;
+  O2_VPC_BASE?: string; // private LAN O2 base used when VPC binding is present
   O2_AUTH: string; // "Basic <base64(user:pass)>"
   ACCESS_CLIENT_ID: string;
   ACCESS_CLIENT_SECRET: string;
@@ -18,9 +19,10 @@ export interface Env {
   INVOKER?: {
     check(payload: unknown): Promise<AgenticHit[]>;
     check_response(payload: unknown): Promise<AgenticHit[]>;
+    vpc_fetch?(payload: unknown): Promise<{ status?: number; body?: string; error?: string }>;
   };
-  // Workers VPC service binding — fetch() reaches private LAN hosts via tunnel.
-  VPC_SERVICE?: { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
+  // Workers VPC network binding — fetch() reaches private LAN hosts via tunnel.
+  VPC?: { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
 }
 
 // Hostname -> service binding that serves the real app. shadow-fiend holds the
@@ -114,7 +116,8 @@ function evalNetwork(ctx: RequestCtx): { deny: RuleHit | null; monitor: RuleHit 
 
 async function postO2(env: Env, stream: string, records: unknown[]) {
   try {
-    const res = await fetch(`${env.O2_BASE}/${stream}/_json`, {
+    const url = `${env.O2_VPC_BASE ?? env.O2_BASE}/${stream}/_json`;
+    const init: RequestInit = {
       method: "POST",
       headers: {
         Authorization: env.O2_AUTH,
@@ -123,7 +126,13 @@ async function postO2(env: Env, stream: string, records: unknown[]) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify(records),
-    });
+    };
+    let res = env.VPC ? await env.VPC.fetch(url, init) : await fetch(url, init);
+    // Fallback: if the private path fails, retry via the public route so
+    // telemetry is never silently dropped.
+    if (!res.ok && env.VPC && env.O2_VPC_BASE) {
+      res = await fetch(`${env.O2_BASE}/${stream}/_json`, init);
+    }
     if (!res.ok) console.warn(`o2 post ${stream} failed: ${res.status}`);
   } catch (e) {
     // never break traffic for logging
@@ -554,7 +563,8 @@ async function aggregateHourly(env: Env) {
   const startUs = hourStart.getTime() * 1000;
   const endUs = hourEnd.getTime() * 1000;
 
-  const res = await fetch(`${env.O2_BASE}/_search?type=logs`, {
+  const searchUrl = `${env.O2_VPC_BASE ?? env.O2_BASE}/_search?type=logs`;
+  const searchInit: RequestInit = {
     method: "POST",
     headers: {
       Authorization: env.O2_AUTH,
@@ -573,7 +583,8 @@ async function aggregateHourly(env: Env) {
       from: 0,
       size: 10000,
     }),
-  });
+  };
+  const res = env.VPC ? await env.VPC.fetch(searchUrl, searchInit) : await fetch(searchUrl, searchInit);
   if (!res.ok) {
     console.warn(`o2 aggregate search failed: ${res.status}`);
     return;
@@ -682,6 +693,76 @@ export default {
         body: method === "GET" || method === "HEAD" ? undefined : await request.text(),
       });
       return new Response(res.body, { status: res.status, headers: { "content-type": "application/json" } });
+    }
+    // Debug VPC probe: GET /debug/vpc?url=<private-target>[&key=<debug_key>]
+    // — fetches a private LAN host through the VPC_SERVICE binding.
+    // Guarded by DEBUG_KEY (header x-debug-key or ?key= for headerless clients).
+    if (url.pathname === "/debug/vpc") {
+      const key = request.headers.get("x-debug-key") ?? url.searchParams.get("key");
+      if (!env.DEBUG_KEY || key !== env.DEBUG_KEY) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      const target = url.searchParams.get("url");
+      const viaInvoker = url.searchParams.get("via") === "invoker";
+      if (!target || (!viaInvoker && !env.VPC)) {
+        return new Response("missing url param or VPC binding", { status: 400 });
+      }
+      let parsed: URL;
+      try { parsed = new URL(target); } catch { return new Response("bad url", { status: 400 }); }
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        return new Response("only http/https", { status: 400 });
+      }
+      // ?via=invoker routes through invoker's VPC network binding instead.
+      if (viaInvoker) {
+        if (!env.INVOKER?.vpc_fetch) {
+          return new Response("invoker vpc_fetch unavailable", { status: 400 });
+        }
+        return Response.json(await env.INVOKER.vpc_fetch({ url: target }));
+      }
+      try {
+        const res = await env.VPC!.fetch(target);
+        const body = await res.text();
+        return Response.json({
+          status: res.status,
+          statusText: res.statusText,
+          body: body.slice(0, 2000),
+          truncated: body.length > 2000,
+        });
+      } catch (e) {
+        return Response.json({ error: String(e) }, { status: 502 });
+      }
+    }
+    // Debug VPC ingest test: GET /debug/vpc-ingest?stream=<name>[&key=<k>]
+    // — POSTs one test doc to O2 on the LAN host via the VPC binding.
+    if (url.pathname === "/debug/vpc-ingest") {
+      const key = request.headers.get("x-debug-key") ?? url.searchParams.get("key");
+      if (!env.DEBUG_KEY || key !== env.DEBUG_KEY) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      if (!env.VPC) return new Response("VPC binding not configured", { status: 400 });
+      const stream = (url.searchParams.get("stream") ?? "vpc_test").replace(/[^a-z0-9_]/g, "");
+      if (!stream) return new Response("bad stream", { status: 400 });
+      // &ip= override: 127.0.0.1 (host loopback via tunnel) or LAN IP.
+      const ip = url.searchParams.get("ip") ?? "192.168.1.53";
+      if (!/^[0-9a-fA-F.:]+$/.test(ip)) return new Response("bad ip", { status: 400 });
+      const target = `http://${ip}:5080/api/default/${stream}/_json`;
+      try {
+        const res = await env.VPC.fetch(target, {
+          method: "POST",
+          headers: {
+            Authorization: env.O2_AUTH,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify([{
+            _timestamp: Date.now() * 1000,
+            src: "shadow-fiend-vpc-test",
+            msg: "worker -> LAN O2 ingest via workers-vpc tunnel",
+          }]),
+        });
+        return Response.json({ target, status: res.status, body: (await res.text()).slice(0, 500) });
+      } catch (e) {
+        return Response.json({ target, error: String(e) }, { status: 502 });
+      }
     }
     // Debug header echo: GET /debug/headers — dumps all request headers.
     if (url.pathname === "/debug/headers") {
