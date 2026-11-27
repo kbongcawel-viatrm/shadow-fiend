@@ -33,7 +33,7 @@
 #              ban_ttl (seconds — KV banlist; suricata_list sync is Phase B)
 
 version: 1
-mode: monitor          # monitor = log only | enforce = act on decisions
+mode: enforce          # monitor = log only | enforce = act on decisions
 
 telemetry:
   log_all: true        # log every request's connection signals
