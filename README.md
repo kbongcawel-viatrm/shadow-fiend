@@ -1,6 +1,6 @@
 # Author
 
-<a href="#author"><img width="77" height="77" alt="tinker" src="https://github.com/user-attachments/assets/20358a66-c385-4e56-bd35-b7abfee81fd1" /></a>
+<a href="#author"><img width="77" height="77" alt="tinker" src="https://liquipedia.net/commons/images/thumb/d/df/Tinker_Eureka!_abilityicon_dota2_wikiasset.png/116px-Tinker_Eureka!_abilityicon_dota2_wikiasset.png" /></a>
 
 > "This domain is protected. Pursue and you will be banned". -Tinker
 
