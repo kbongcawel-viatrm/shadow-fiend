@@ -853,33 +853,30 @@ export default {
       ctx.waitUntil(logDecisions(env, request, hits));
     }
     if (url.hostname === "shadow-fiend.home-security.uk") {
-      if (url.pathname === "/logo.png") {
-        const bytes = Uint8Array.from(atob(LOGO_PNG_B64), (c) => c.charCodeAt(0));
-        return new Response(bytes, {
-          headers: { "content-type": "image/png", "cache-control": "public, max-age=86400, immutable" },
-        });
+      if (url.pathname === "/shadow-fiend.png") {
+        const bytes = Uint8Array.from(atob(SHADOW_FIEND_PNG_B64), (c) => c.charCodeAt(0));
+        return new Response(bytes, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400, immutable", "x-content-type-options": "nosniff" } });
       }
-      return new Response(
-        `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>shadow-fiend</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#e6edf3;font:15px/1.6 ui-monospace,monospace}main{text-align:center}.logo{width:77px;height:77px;margin:0 auto 1.4rem;display:block;filter:drop-shadow(0 0 14px rgba(110,168,255,.35))}.sig{margin-top:2.2rem;font-size:1.5rem;opacity:.6;letter-spacing:.06em}.creators{display:flex;gap:.7rem;justify-content:center;align-items:center;margin-top:1.4rem}.creators .av{width:52px;height:52px;border-radius:50%;display:inline-grid;place-items:center;background:#161b22;color:#e6edf3;font-size:20px;font-weight:600;text-decoration:none;border:1px solid #30363d;box-shadow:0 0 18px rgba(110,168,255,.18)}.creators .av img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}.creators .plus{opacity:.35;font-size:13px}.quote{margin-top:1.6rem;font-size:.72rem;opacity:.4;max-width:34rem;margin-inline:auto;letter-spacing:.02em}</style></head>
-<body><main><img class="logo" src="/logo.png" alt="shadow-fiend"><p>shadow-fiend: policy engine active</p>
-<div class="creators"><a href="#" class="av">T</a><span class="plus">&times;</span><span class="av"><img src="https://devin.ai/icon.png" alt="Devin"></span></div>
-<p class="quote">"Welcome to our workspace, this is where I created my tools for mass destruction!" — Tinker<br>"Ha — noted, the wrench/battery vs screwdriver/flashlight alliance!" — Devin</p>
-<p class="sig">🔧╰[ ⁰﹏⁰ ]╯🔋 &nbsp;🪛┗[© ♒ ©]┛🪫</p>
-</main></body></html>`,
-        {
-          headers: {
-            "content-type": "text/html; charset=utf-8",
-            "content-security-policy": "default-src 'self'; script-src 'none'; style-src 'sha256-5JeRnEOus+2mvsYY+W1c81fvEEnZXlVXKPLECM87w98='; img-src 'self' https://devin.ai; connect-src 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
-            "x-content-type-options": "nosniff",
-            "x-frame-options": "DENY",
-            "referrer-policy": "no-referrer",
-            "cache-control": "public, max-age=300",
-            "cross-origin-opener-policy": "same-origin",
-            "cross-origin-resource-policy": "same-origin",
-          },
-        },
-      );
+      return new Response(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Protected Domain</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}html,body{width:100%;min-height:100%;margin:0}
+body{min-height:100vh;display:grid;place-items:center;overflow:hidden;background:#050304;color:#f6eeee;font-family:Georgia,"Times New Roman",serif}
+.scene{position:relative;isolation:isolate;display:grid;place-items:center;width:100%;min-height:100svh;overflow:hidden;background:radial-gradient(ellipse at 73% 46%,rgba(138,15,23,.22),transparent 48%),#050304}
+.scene:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(5,3,4,.96) 0%,rgba(5,3,4,.83) 35%,rgba(5,3,4,.18) 72%,rgba(5,3,4,.12) 100%)}
+.art{position:absolute;z-index:-2;inset:0 0 0 auto;width:min(82vw,1200px);height:100%;object-fit:cover;object-position:center;filter:saturate(1.1) contrast(1.08)}
+.message{width:min(90vw,1100px);padding:2rem 0;text-align:left}
+blockquote{max-width:850px;margin:0;color:#fff;font-size:clamp(2rem,5.2vw,5.3rem);font-weight:700;line-height:1.08;letter-spacing:-.035em;text-shadow:0 3px 24px rgba(0,0,0,.72)}
+cite{display:block;margin-top:1.25rem;color:#d6a0a0;font-size:clamp(1rem,1.8vw,1.35rem);font-style:normal;letter-spacing:.12em;text-transform:uppercase}
+@media(max-width:700px){.art{width:100%;object-position:62% center;opacity:.72}.scene:before{background:linear-gradient(0deg,rgba(5,3,4,.94),rgba(5,3,4,.44) 70%,rgba(5,3,4,.22))}.message{align-self:end;padding:0 1.5rem 16vh}blockquote{font-size:clamp(2.2rem,9vw,4rem)}}
+</style></head><body><main class="scene"><img class="art" src="/shadow-fiend.png" alt="" fetchpriority="high"><div class="message"><blockquote>"This is a protected domain."</blockquote><cite>— Tinker</cite></div></main></body></html>`, {
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'",
+          "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer",
+          "cache-control": "public, max-age=300", "cross-origin-opener-policy": "same-origin", "cross-origin-resource-policy": "same-origin"
+        }
+      });
     }
     const res = await fetch(request);
     return inspectResponse(env, request, res, ctx);
