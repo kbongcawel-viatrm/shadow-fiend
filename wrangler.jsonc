@@ -6,18 +6,19 @@
   "rules": [
     {
       "type": "Text",
-      "globs": ["**/*.yaml", "**/*.yml"],
+      "globs": [
+        "**/*.yaml",
+        "**/*.yml"
+      ],
       "fallthrough": true
     }
   ],
-
   "kv_namespaces": [
     {
       "binding": "BANLIST",
       "id": "0c23bbeeebe3413697ed9007a75ecc96"
     }
   ],
-
   "unsafe": {
     "bindings": [
       {
@@ -40,18 +41,18 @@
       }
     ]
   },
-
   "services": [
     {
       "binding": "BLOCKLIST",
-      "service": "ip-blocklist-adder-production"
+      "service": "ip-blocklist-adder",
+      "environment": "production"
     },
     {
       "binding": "INVOKER",
-      "service": "invoker-production"
+      "service": "invoker",
+      "environment": "production"
     }
   ],
-
   "vpc_networks": [
     {
       "binding": "VPC",
@@ -59,7 +60,6 @@
       "remote": true
     }
   ],
-
   "vpc_services": [
     {
       "binding": "o2",
