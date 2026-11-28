@@ -1,11 +1,16 @@
 {
-  // ...
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "shadow-fiend",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-19",
+
   "kv_namespaces": [
     {
       "binding": "BANLIST",
       "id": "0c23bbeeebe3413697ed9007a75ecc96"
     }
   ],
+
   "unsafe": {
     "bindings": [
       {
@@ -27,11 +32,11 @@
       }
     ]
   },
+
   "vpc_services": [
     {
       "binding": "o2",
       "service_id": "01a21ad5-343b-7900-a710-1205b4d84795"
     }
-  ],
-  // ...
+  ]
 }
