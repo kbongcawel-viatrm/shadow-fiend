@@ -15,3 +15,50 @@
     src="./background-3-badge-card.png"
   />
 </p>
+
+<h1>
+ # Requiem of Souls 👻
+</h1>
+
+> [!WARNING]
+>
+> <a href="#worker">
+> <img width="100" height="77" alt="invoker" src="https://images.alphacoders.com/949/thumb-350-949587.webp" />
+
+> </a>
+>
+> *"Yoursould is mine!" — Shadow Fiend*
+
+![python](https://img.shields.io/badge/python-FFD43B)
+![cloudflare_worker](https://img.shields.io/badge/cloudflare_worker-994c00)
+![invoker](https://img.shields.io/badge/invoker-fc035e)
+![function](https://img.shields.io/badge/works-agentic_listener-ffffff)
+
+<table>
+  <tr>
+    <td align="center">
+      Worker
+    </td>
+    <td><b>shadow-fiend</b></td>
+  </tr>
+  <tr>
+    <td align="center">🔗</td>
+    <td>service binding only — no public route (workers.dev disabled)</td>
+  </tr>
+  <tr>
+    <td><b> Shadow Fiend </b></td>
+  </tr>
+</table>
+
+<h1>
+# Stack
+</h1>
+
+<h3><p align="left">This app runs on: </p></h3>
+
+![python](https://img.shields.io/badge/python-FFD43B)
+![pyodide](https://img.shields.io/badge/pyodide-00ADD8)
+![cloudflare](https://img.shields.io/badge/cloudflare-F38020)
+![openobserve](https://img.shields.io/badge/openobserve-6427AE)
+
+![Skills](https://github-readme-insight-terminal-asci.vercel.app/svg/skills?i=python,cloudflare,cloudflareworkers,pyodide,openobserve&theme=mac&perline=6&scale=0.75)
