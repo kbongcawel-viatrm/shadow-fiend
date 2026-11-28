@@ -37,16 +37,13 @@
 <table>
   <tr>
     <td align="center">
-      Worker
+      <a href="#worker"><img width="25" height="18" alt="Cloudflare Workers" src="https://assets.streamlinehq.com/image/private/w_300,h_300,ar_1/f_auto/v1/icons/1/cloudflare-workers-icon-jsii6pml8tdp4sy8kgarwe.png/cloudflare-workers-icon-gfyr5fw7aqcwsa1on45oem.png" /></a>
     </td>
     <td><b>shadow-fiend</b></td>
   </tr>
   <tr>
-    <td align="center">🔗</td>
-    <td>service binding only — no public route (workers.dev disabled)</td>
-  </tr>
-  <tr>
-    <td><b> Shadow Fiend </b></td>
+    <td align="center">🌍</td>
+    <td><a href="https://shadow-fiend.home-security.uk">gondar.home-security.uk</a></td>
   </tr>
 </table>
 
