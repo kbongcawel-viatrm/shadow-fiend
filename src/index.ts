@@ -28,6 +28,14 @@ export interface Env {
 
 type Decision = "allow" | "block" | "challenge" | "rate_limited";
 
+// Public IPv4/IPv6 ranges from the Cloudflare account-level $oreo list.
+// The private 192.168.1.0/24 entry is intentionally excluded.
+const OREO_TRUSTED_IPS = [
+  "103.65.116.0/23",
+  "2400:d120::/36",
+  "2400:d120:1000::/36",
+];
+
 interface RuleHit {
   rule_id: string;
   decision: Decision;
@@ -208,11 +216,16 @@ async function evaluate(
   const mandatory = findRule(policy._mandatory, ctx);
   if (mandatory) return { rule_id: mandatory.id, decision: "block", reason: mandatory.description ?? "mandatory block" };
 
-  // 2. network_intelligence deny-lists (explicit denies also precede allow)
+  // 2. Determine whether this request comes from an Oreo trusted source.
+  // The exemption applies only to Worker rate limiting and automatic bans.
+  const trustedSource = isTrustedIp(ip, [...OREO_TRUSTED_IPS]);
+
+  // 3. network_intelligence deny-lists (explicit denies also precede allow).
+  // evalNetwork separately honors trusted_ips for Network Intelligence signals.
   const net = evalNetwork(ctx);
   if (net.deny) return net.deny;
 
-  // 3. allow — bypasses optional checks below
+  // 4. allow — bypasses optional checks below
   const allow = findRule(policy._allow, ctx);
   if (allow) return { rule_id: allow.id, decision: "allow", reason: allow.description ?? "allowlisted" };
 
@@ -224,8 +237,10 @@ async function evaluate(
   const challenge = findRule(policy._challenge, ctx);
   if (challenge) return { rule_id: challenge.id, decision: "challenge", reason: challenge.description ?? "challenged" };
 
-  // 6. rate limits — per-IP via Workers ratelimits binding; optional KV banlist
-  const rate = findRateRule(policy._rates, ctx);
+  // 6. Rate limits — Oreo trusted sources bypass Worker counters, existing
+  // KV rate-limit bans, and automatic blocklist pushes. Security rules above
+  // continue to run for these requests.
+  const rate = trustedSource ? null : findRateRule(policy._rates, ctx);
   const rateBinding = rate?.id === "global-baseline" ? env.GLOBAL_RATE_LIMITS : env.RATE_LIMITS;
   if (rate && rateBinding) {
     if (rate.ban_ttl && env.BANLIST) {
@@ -273,9 +288,10 @@ async function evaluateAll(env: Env, request: Request): Promise<RuleHit[]> {
   for (const r of findAllRules(policy._challenge, ctx))
     hits.push({ rule_id: r.id, decision: "challenge", reason: r.description ?? "challenged" });
 
-  // rate limits: still consume the binding counter (parity with evaluate)
-  // but only record violations — success is silent, same as today.
-  if (env.RATE_LIMITS || env.GLOBAL_RATE_LIMITS) {
+  // Monitor mode also excludes trusted Oreo sources from Worker rate
+  // counters and ban checks, matching enforce-mode behavior.
+  const trustedSource = isTrustedIp(ip, [...OREO_TRUSTED_IPS]);
+  if (!trustedSource && (env.RATE_LIMITS || env.GLOBAL_RATE_LIMITS)) {
     for (const rate of findAllRate(policy._rates, ctx)) {
       const rateBinding = rate.id === "global-baseline" ? env.GLOBAL_RATE_LIMITS : env.RATE_LIMITS;
       if (!rateBinding) continue;
