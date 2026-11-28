@@ -6,6 +6,24 @@
   />
 </p>
 
+![home_security](https://img.shields.io/badge/home_security-009973:badgeContent?link=https%3A%2F%2Fv2.home-security.uk)
+![url](https://img.shields.io/badge/webpage-homesecurity(dot)uk-ffffff)
+![devin](https://img.shields.io/badge/made_with-devinai-000000)
+
+<p align="right">  
+  <sub>  
+    <b>Assisted by:&nbsp;</b>  
+    <a href="https://devin.ai">  
+      <img  
+        width="100"  
+        alt="Devin"  
+        src="https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png@latest/dark/devin.png"  
+        align="absmiddle"  
+      />  
+    </a> 
+  </sub>  
+</p>  
+
 # Author
 
 <a href="#author"><img width="77" height="77" alt="tinker" src="https://liquipedia.net/commons/images/thumb/d/df/Tinker_Eureka!_abilityicon_dota2_wikiasset.png/116px-Tinker_Eureka!_abilityicon_dota2_wikiasset.png" /></a>
@@ -43,7 +61,7 @@
   </tr>
   <tr>
     <td align="center">🌍</td>
-    <td><a href="https://shadow-fiend.home-security.uk">gondar.home-security.uk</a></td>
+    <td><a href="https://shadow-fiend.home-security.uk"> shadow-fiend.home-security.uk</a></td>
   </tr>
 </table>
 
