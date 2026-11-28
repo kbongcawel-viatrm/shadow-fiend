@@ -1,4 +1,5 @@
 import wallpaper from "../wallpaper.jpg";
+import authorLogo from "../background-3-badge-card.png";
 import { evalRequest, evalResponse, type AgenticHit } from "./agentic";
 import { policy, findRule, findRateRule, findAllRules, findAllRate, tlsBelow, isTrustedIp, type RequestCtx } from "./config";
 
@@ -853,6 +854,9 @@ export default {
       ctx.waitUntil(logDecisions(env, request, hits));
     }
     if (url.hostname === "shadow-fiend.home-security.uk") {
+      if (url.pathname === "/logo.png") {
+        return new Response(authorLogo, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400, immutable", "x-content-type-options": "nosniff" } });
+      }
       if (url.pathname === "/wallpaper.jpg") {
         return new Response(wallpaper, {
           headers: {
@@ -863,18 +867,20 @@ export default {
         });
       }
       return new Response(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Protected Domain</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Author — Protected Domain</title>
 <style>
-:root{color-scheme:dark}*{box-sizing:border-box}html,body{width:100%;min-height:100%;margin:0}
-body{min-height:100vh;display:grid;place-items:center;overflow:hidden;background:#050304;color:#f6eeee;font-family:Georgia,"Times New Roman",serif}
-.scene{position:relative;isolation:isolate;display:grid;place-items:center;width:100%;min-height:100svh;overflow:hidden;background:radial-gradient(ellipse at 73% 46%,rgba(138,15,23,.22),transparent 48%),#050304}
-.scene:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(5,3,4,.96) 0%,rgba(5,3,4,.83) 35%,rgba(5,3,4,.18) 72%,rgba(5,3,4,.12) 100%)}
-.art{position:absolute;z-index:-2;inset:0 0 0 auto;width:min(82vw,1200px);height:100%;object-fit:cover;object-position:center;filter:saturate(1.1) contrast(1.08)}
-.message{width:min(90vw,1100px);padding:2rem 0;text-align:left}
-blockquote{max-width:850px;margin:0;color:#fff;font-size:clamp(2rem,5.2vw,5.3rem);font-weight:700;line-height:1.08;letter-spacing:-.035em;text-shadow:0 3px 24px rgba(0,0,0,.72)}
-cite{display:block;margin-top:1.25rem;color:#d6a0a0;font-size:clamp(1rem,1.8vw,1.35rem);font-style:normal;letter-spacing:.12em;text-transform:uppercase}
-@media(max-width:700px){.art{width:100%;object-position:62% center;opacity:.72}.scene:before{background:linear-gradient(0deg,rgba(5,3,4,.94),rgba(5,3,4,.44) 70%,rgba(5,3,4,.22))}.message{align-self:end;padding:0 1.5rem 16vh}blockquote{font-size:clamp(2.2rem,9vw,4rem)}}
-</style></head><body><main class="scene"><img class="art" src="/wallpaper.jpg" alt="Dota 2 Shadow Fiend wallpaper" fetchpriority="high"><div class="message"><blockquote>"This is a protected domain."</blockquote><cite>— Tinker</cite></div></main></body></html>`, {
+:root{color-scheme:dark}*{box-sizing:border-box}html,body{min-height:100%;margin:0}
+body{min-height:100vh;background:#0d1117;color:#e6edf3;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:clamp(1.25rem,5vw,3rem)}
+main{width:min(100%,900px);margin:0 auto}
+h1{font-size:clamp(2rem,5vw,3rem);line-height:1.15;margin:0 0 1.5rem;font-weight:750;letter-spacing:-.035em}
+.rule{height:1px;background:#30363d;margin-bottom:1.5rem}
+.warning{border-left:6px solid #d29922;padding:.8rem 1.5rem 1rem;margin:0 0 1.5rem}
+.warning h2{font-size:1.35rem;color:#d29922;margin:0 0 1rem;font-weight:650}
+.warning h2 span{font-size:1.2em;margin-right:.45rem}
+blockquote{margin:1.5rem 0 0;font-size:clamp(1.05rem,2.5vw,1.4rem);font-style:italic;line-height:1.5;color:#e6edf3}
+.logo{display:block;width:min(100%,300px);height:auto;max-height:180px;object-fit:contain;object-position:left center;margin:1.25rem 0 0}
+@media(max-width:520px){body{padding:1.25rem}.warning{padding-left:1rem}.logo{width:min(100%,260px)}}
+</style></head><body><main><h1>⚭ # Author</h1><div class="rule"></div><section class="warning" aria-label="Warning"><h2><span aria-hidden="true">⚠</span>Warning</h2><blockquote>"This is a protected domain. Persist and you shall be banned." — Tinker</blockquote></section><img class="logo" src="/logo.png" alt="Author badge logo" loading="eager"></main></body></html>`, {
         headers: {
           "content-type": "text/html; charset=utf-8",
           "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'",
