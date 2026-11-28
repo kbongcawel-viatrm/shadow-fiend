@@ -674,9 +674,10 @@ network_intelligence:
   denied_countries: []
   denied_organizations: []
   trusted_ips:
-    # our own egress — net-intel denies (TLS floor, protocol, deny-lists)
-    # downgrade to monitor-only for these. IPv4 exact or CIDR.
+    # Oreo trusted public egress. Private 192.168.1.0/24 intentionally excluded.
     - "103.65.116.0/23"
+    - "2400:d120::/36"
+    - "2400:d120:1000::/36"
   tls:
     minimum_version: TLSv1.3
     action: block      # strict floor — zone edge still allows 1.2 until its
