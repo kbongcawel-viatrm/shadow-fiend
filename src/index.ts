@@ -11,6 +11,7 @@ export interface Env {
   DEBUG_KEY?: string; // shared secret for /debug/o2 query passthrough
   MODE?: string; // legacy override; rules.yaml `mode` is authoritative
   RATE_LIMITS?: { limit(opts: { key: string }): Promise<{ success: boolean }> };
+  GLOBAL_RATE_LIMITS?: { limit(opts: { key: string }): Promise<{ success: boolean }> };
   BANLIST?: { get(key: string): Promise<string | null>; put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void> };
   BLOCKLIST?: { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
   // invoker: Python Worker enforcing agentic-attack-detections rules via RPC.
@@ -225,12 +226,13 @@ async function evaluate(
 
   // 6. rate limits — per-IP via Workers ratelimits binding; optional KV banlist
   const rate = findRateRule(policy._rates, ctx);
-  if (rate && env.RATE_LIMITS) {
+  const rateBinding = rate?.id === "global-baseline" ? env.GLOBAL_RATE_LIMITS : env.RATE_LIMITS;
+  if (rate && rateBinding) {
     if (rate.ban_ttl && env.BANLIST) {
       const banned = await env.BANLIST.get(`ban:${ip}`);
       if (banned) return { rule_id: `${rate.id}:banned`, decision: "rate_limited", reason: `banned until ${banned}` };
     }
-    const { success } = await env.RATE_LIMITS.limit({ key: `${rate.id}:${ip}` });
+    const { success } = await rateBinding.limit({ key: `${rate.id}:${ip}` });
     if (!success) {
       // Ban side-effects only in enforce mode — monitor mode must not write
       // KV bans or push IPs to the blocklist for would-be violations.
@@ -273,8 +275,10 @@ async function evaluateAll(env: Env, request: Request): Promise<RuleHit[]> {
 
   // rate limits: still consume the binding counter (parity with evaluate)
   // but only record violations — success is silent, same as today.
-  if (env.RATE_LIMITS) {
+  if (env.RATE_LIMITS || env.GLOBAL_RATE_LIMITS) {
     for (const rate of findAllRate(policy._rates, ctx)) {
+      const rateBinding = rate.id === "global-baseline" ? env.GLOBAL_RATE_LIMITS : env.RATE_LIMITS;
+      if (!rateBinding) continue;
       if (rate.ban_ttl && env.BANLIST) {
         const banned = await env.BANLIST.get(`ban:${ip}`);
         if (banned) {
@@ -282,7 +286,7 @@ async function evaluateAll(env: Env, request: Request): Promise<RuleHit[]> {
           continue;
         }
       }
-      const { success } = await env.RATE_LIMITS.limit({ key: `${rate.id}:${ip}` });
+      const { success } = await rateBinding.limit({ key: `${rate.id}:${ip}` });
       if (!success)
         hits.push({ rule_id: rate.id, decision: "rate_limited", reason: `over ${rate.limit}/${rate.period}s` });
     }
