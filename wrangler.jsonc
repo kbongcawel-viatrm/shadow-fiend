@@ -16,7 +16,8 @@
       "type": "Data",
       "globs": [
         "**/*.jpg",
-        "**/*.jpeg"
+        "**/*.jpeg",
+        "**/*.png"
       ],
       "fallthrough": true
     }
