@@ -11,6 +11,13 @@
         "**/*.yml"
       ],
       "fallthrough": true
+    },
+    {
+      "type": "Data",
+      "globs": [
+        "wallpaper.jpg"
+      ],
+      "fallthrough": true
     }
   ],
   "kv_namespaces": [
