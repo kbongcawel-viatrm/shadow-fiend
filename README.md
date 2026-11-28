@@ -1,3 +1,11 @@
+<p align="center">
+  <img
+    width="480"
+    alt="Shadow Fiend badge card"
+    src="./background-3-badge-card.png"
+  />
+</p>
+
 # Author
 
 <a href="#author"><img width="77" height="77" alt="tinker" src="https://liquipedia.net/commons/images/thumb/d/df/Tinker_Eureka!_abilityicon_dota2_wikiasset.png/116px-Tinker_Eureka!_abilityicon_dota2_wikiasset.png" /></a>
@@ -8,14 +16,6 @@
 ![author](https://img.shields.io/badge/role-author-267326)
 ![developer](https://img.shields.io/badge/works_as-developer-ffffff)
 
-<p align="center">
-  <img
-    width="480"
-    alt="Shadow Fiend badge card"
-    src="./background-3-badge-card.png"
-  />
-</p>
-
 <h1>
  # Requiem of Souls 👻
 </h1>
@@ -23,11 +23,11 @@
 > [!WARNING]
 >
 > <a href="#worker">
-> <img width="100" height="77" alt="invoker" src="https://images.alphacoders.com/949/thumb-350-949587.webp" />
+> <img width="100" height="77" alt="invoker" src="https://media-blog.exitlag.com/dota_2_shadow_fiend_best_build_scaled_c9dc82eef7.png" />
 
 > </a>
 >
-> *"Yoursould is mine!" — Shadow Fiend*
+> *"Your soul is mine!" — Shadow Fiend*
 
 ![python](https://img.shields.io/badge/python-FFD43B)
 ![cloudflare_worker](https://img.shields.io/badge/cloudflare_worker-994c00)
