@@ -1,1 +1,9 @@
-declare module "*.jpg" {\n  const image: ArrayBuffer;\n  export default image;\n}\n\ndeclare module "*.png" {\n  const image: ArrayBuffer;\n  export default image;\n}\n
+declare module "*.jpg" {
+  const image: ArrayBuffer;
+  export default image;
+}
+
+declare module "*.png" {
+  const image: ArrayBuffer;
+  export default image;
+}
