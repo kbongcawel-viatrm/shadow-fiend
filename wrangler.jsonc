@@ -6,7 +6,8 @@
   "rules": [
     {
       "type": "Text",
-      "globs": ["**/*.yaml", "**/*.yml"]
+      "globs": ["**/*.yaml", "**/*.yml"],
+      "fallthrough": true
     }
   ],
 
