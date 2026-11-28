@@ -3,6 +3,12 @@
   "name": "shadow-fiend",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-19",
+  "rules": [
+    {
+      "type": "Text",
+      "globs": ["**/*.yaml", "**/*.yml"]
+    }
+  ],
 
   "kv_namespaces": [
     {
