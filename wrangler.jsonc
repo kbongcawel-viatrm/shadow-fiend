@@ -36,27 +36,28 @@
           "limit": 300,
           "period": 60
         }
-      },
-      {
-        "name": "BLOCKLIST",
-        "type": "service",
-        "service": "ip-blocklist-adder",
-        "environment": "production"
-      },
-      {
-        "name": "INVOKER",
-        "type": "service",
-        "service": "invoker",
-        "environment": "production"
-      },
-      {
-        "name": "VPC",
-        "type": "vpc_network",
-        "tunnel_id": "b3652c30-51e6-454c-99c6-82d4518fae7f"
       }
     ]
   },
 
+  "services": [
+    {
+      "binding": "BLOCKLIST",
+      "service": "ip-blocklist-adder-production"
+    },
+    {
+      "binding": "INVOKER",
+      "service": "invoker-production"
+    }
+  ],
+
+  "vpc_networks": [
+    {
+      "binding": "VPC",
+      "tunnel_id": "b3652c30-51e6-454c-99c6-82d4518fae7f",
+      "remote": true
+    }
+  ],
 
   "vpc_services": [
     {
