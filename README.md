@@ -74,6 +74,5 @@
 ![python](https://img.shields.io/badge/python-FFD43B)
 ![pyodide](https://img.shields.io/badge/pyodide-00ADD8)
 ![cloudflare](https://img.shields.io/badge/cloudflare-F38020)
-![openobserve](https://img.shields.io/badge/openobserve-6427AE)
 
 ![Skills](https://github-readme-insight-terminal-asci.vercel.app/svg/skills?i=python,cloudflare,cloudflare&theme=mac&perline=6&scale=0.75)
