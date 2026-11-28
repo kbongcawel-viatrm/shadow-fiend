@@ -855,13 +855,13 @@ export default {
     }
     if (url.hostname === "shadow-fiend.home-security.uk") {
       if (url.pathname === "/logo.png") {
-        return new Response(authorLogo, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400, immutable", "x-content-type-options": "nosniff" } });
+        return new Response(authorLogo, { headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff" } });
       }
       if (url.pathname === "/wallpaper.jpg") {
         return new Response(wallpaper, {
           headers: {
             "content-type": "image/jpeg",
-            "cache-control": "public, max-age=86400, immutable",
+            "cache-control": "public, max-age=31536000, immutable",
             "x-content-type-options": "nosniff"
           }
         });
@@ -870,7 +870,7 @@ export default {
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Author — Protected Domain</title>
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}html,body{min-height:100%;margin:0}
-body{min-height:100vh;background-color:#0d1117;background-image:linear-gradient(90deg,rgba(13,17,23,.86) 0%,rgba(13,17,23,.70) 48%,rgba(13,17,23,.38) 100%),linear-gradient(0deg,rgba(13,17,23,.35),rgba(13,17,23,.12)),url("/wallpaper.jpg");background-size:cover;background-position:center;background-attachment:fixed;color:#e6edf3;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:clamp(1.25rem,5vw,3rem)}
+body{min-height:100vh;background-color:#0d1117;background-image:linear-gradient(90deg,rgba(13,17,23,.86) 0%,rgba(13,17,23,.70) 48%,rgba(13,17,23,.38) 100%),linear-gradient(0deg,rgba(13,17,23,.35),rgba(13,17,23,.12)),url("/wallpaper.jpg?v=a198163f");background-size:cover;background-position:center;background-attachment:fixed;color:#e6edf3;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:clamp(1.25rem,5vw,3rem)}
 main{width:min(100%,900px);margin:0 auto}
 h1{font-size:clamp(2rem,5vw,3rem);line-height:1.15;margin:0 0 1.5rem;font-weight:750;letter-spacing:-.035em}
 .rule{height:1px;background:#30363d;margin-bottom:1.5rem}
@@ -880,7 +880,7 @@ h1{font-size:clamp(2rem,5vw,3rem);line-height:1.15;margin:0 0 1.5rem;font-weight
 blockquote{margin:1.5rem 0 0;font-size:clamp(1.05rem,2.5vw,1.4rem);font-style:italic;line-height:1.5;color:#e6edf3}
 .logo{display:block;width:min(100%,300px);height:auto;max-height:180px;object-fit:contain;object-position:left center;margin:1.25rem 0 0}
 @media(max-width:520px){body{padding:1.25rem}body{background-position:62% center;background-attachment:scroll}.warning{padding-left:1rem}.logo{width:min(100%,260px)}}
-</style></head><body><main><h1>୧(๑•̀ᗝ•́)૭ Exclusive domain visitors only.</h1><div class="rule"></div><section class="warning" aria-label="Warning"><h2><span aria-hidden="true">⚠</span>Warning</h2><blockquote>"This is a protected domain. Persist and you shall be banned." — Tinker</blockquote></section><img class="logo" src="/logo.png" alt="Author badge logo" loading="eager"></main></body></html>`, {
+</style></head><body><main><h1>୧(๑•̀ᗝ•́)૭ Exclusive domain visitors only.</h1><div class="rule"></div><section class="warning" aria-label="Warning"><h2><span aria-hidden="true">⚠</span>Warning</h2><blockquote>"This is a protected domain. Persist and you shall be banned." — Tinker</blockquote></section><img class="logo" src="/logo.png?v=b4d43ac5" alt="Author badge logo" loading="eager"></main></body></html>`, {
         headers: {
           "content-type": "text/html; charset=utf-8",
           "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'",
