@@ -15,7 +15,8 @@
     {
       "type": "Data",
       "globs": [
-        "wallpaper.jpg"
+        "**/*.jpg",
+        "**/*.jpeg"
       ],
       "fallthrough": true
     }
