@@ -141,21 +141,49 @@ function ipv4ToLong(ip: string): number | null {
   return n <= 0xffffffff ? n : null;
 }
 
-// trusted_ips entries: exact IPv4 ("1.2.3.4") or CIDR ("1.2.3.0/24").
-// IPv6 entries are not supported — list them as exact strings only via
-// future extension; today a non-IPv4 ip simply never matches.
+// Exact IP and CIDR matching for trusted sources. Supports IPv4 and IPv6.
+function ipv6ToBigInt(ip: string): bigint | null {
+  let value = ip.toLowerCase().split("%")[0];
+  if (!value || (value.match(/::/g) ?? []).length > 1) return null;
+  if (value.includes(".")) {
+    const lastColon = value.lastIndexOf(":");
+    if (lastColon < 0) return null;
+    const v4 = ipv4ToLong(value.slice(lastColon + 1));
+    if (v4 === null) return null;
+    value = value.slice(0, lastColon + 1) +
+      ((v4 >>> 16) & 0xffff).toString(16) + ":" + (v4 & 0xffff).toString(16);
+  }
+  const halves = value.split("::");
+  const left = halves[0] ? halves[0].split(":") : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  if (halves.length === 1 && left.length !== 8) return null;
+  const missing = 8 - left.length - right.length;
+  if (missing < 0 || (halves.length === 2 && missing < 1)) return null;
+  const groups = [...left, ...Array(missing).fill("0"), ...right];
+  if (groups.length !== 8 || groups.some(g => !/^[0-9a-f]{1,4}$/.test(g))) return null;
+  return groups.reduce((n, g) => (n << 16n) | BigInt(parseInt(g, 16)), 0n);
+}
+
 export function isTrustedIp(ip: string | undefined, list?: string[]): boolean {
   if (!ip || !list?.length) return false;
-  const ipNum = ipv4ToLong(ip);
+  const cleanIp = ip.trim().replace(/^\\[|\\]$/g, "");
+  const ipNum4 = ipv4ToLong(cleanIp);
+  const ipNum6 = ipv6ToBigInt(cleanIp);
   for (const entry of list) {
-    if (entry === ip) return true;
     const slash = entry.indexOf("/");
-    if (slash === -1 || ipNum === null) continue;
-    const base = ipv4ToLong(entry.slice(0, slash));
-    const bits = Number(entry.slice(slash + 1));
-    if (base === null || !Number.isInteger(bits) || bits < 0 || bits > 32) continue;
-    const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
-    if (((ipNum & mask) >>> 0) === ((base & mask) >>> 0)) return true;
+    const rawBase = slash < 0 ? entry : entry.slice(0, slash);
+    const bits = slash < 0 ? (rawBase.includes(":") ? 128 : 32) : Number(entry.slice(slash + 1));
+    if (rawBase.includes(":")) {
+      const base = ipv6ToBigInt(rawBase);
+      if (base === null || ipNum6 === null || !Number.isInteger(bits) || bits < 0 || bits > 128) continue;
+      const mask = bits === 0 ? 0n : ((1n << BigInt(bits)) - 1n) << BigInt(128 - bits);
+      if ((ipNum6 & mask) === (base & mask)) return true;
+    } else {
+      const base = ipv4ToLong(rawBase);
+      if (base === null || ipNum4 === null || !Number.isInteger(bits) || bits < 0 || bits > 32) continue;
+      const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
+      if (((ipNum4 & mask) >>> 0) === ((base & mask) >>> 0)) return true;
+    }
   }
   return false;
 }
