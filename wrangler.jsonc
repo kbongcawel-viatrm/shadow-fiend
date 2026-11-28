@@ -57,11 +57,6 @@
     ]
   },
 
-  "vars": {
-    "DEARBC_ASN": "150704",
-    "DEARBC_CIDRS": "103.65.116.0/23,103.65.116.0/24,103.65.117.0/24,2400:d120::/36,2400:d120:1000::/36",
-    "DEARBC_HOST_SCOPE": "natures-prophet.home-security.uk"
-  },
 
   "vpc_services": [
     {
