@@ -1,4 +1,3 @@
-import { LOGO_PNG_B64 } from "./logo";
 import { evalRequest, evalResponse, type AgenticHit } from "./agentic";
 import { policy, findRule, findRateRule, findAllRules, findAllRate, tlsBelow, isTrustedIp, type RequestCtx } from "./config";
 
@@ -853,10 +852,6 @@ export default {
       ctx.waitUntil(logDecisions(env, request, hits));
     }
     if (url.hostname === "shadow-fiend.home-security.uk") {
-      if (url.pathname === "/shadow-fiend.png") {
-        const bytes = Uint8Array.from(atob(SHADOW_FIEND_PNG_B64), (c) => c.charCodeAt(0));
-        return new Response(bytes, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400, immutable", "x-content-type-options": "nosniff" } });
-      }
       return new Response(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Protected Domain</title>
 <style>
@@ -869,10 +864,10 @@ body{min-height:100vh;display:grid;place-items:center;overflow:hidden;background
 blockquote{max-width:850px;margin:0;color:#fff;font-size:clamp(2rem,5.2vw,5.3rem);font-weight:700;line-height:1.08;letter-spacing:-.035em;text-shadow:0 3px 24px rgba(0,0,0,.72)}
 cite{display:block;margin-top:1.25rem;color:#d6a0a0;font-size:clamp(1rem,1.8vw,1.35rem);font-style:normal;letter-spacing:.12em;text-transform:uppercase}
 @media(max-width:700px){.art{width:100%;object-position:62% center;opacity:.72}.scene:before{background:linear-gradient(0deg,rgba(5,3,4,.94),rgba(5,3,4,.44) 70%,rgba(5,3,4,.22))}.message{align-self:end;padding:0 1.5rem 16vh}blockquote{font-size:clamp(2.2rem,9vw,4rem)}}
-</style></head><body><main class="scene"><img class="art" src="/shadow-fiend.png" alt="" fetchpriority="high"><div class="message"><blockquote>"This is a protected domain."</blockquote><cite>— Tinker</cite></div></main></body></html>`, {
+</style></head><body><main class="scene"><img class="art" src="https://cdn.wallpapersafari.com/97/25/pEoLVd.jpg" alt="Dota 2 Shadow Fiend wallpaper" fetchpriority="high"><div class="message"><blockquote>"This is a protected domain."</blockquote><cite>— Tinker</cite></div></main></body></html>`, {
         headers: {
           "content-type": "text/html; charset=utf-8",
-          "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'",
+          "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https://cdn.wallpapersafari.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'",
           "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer",
           "cache-control": "public, max-age=300", "cross-origin-opener-policy": "same-origin", "cross-origin-resource-policy": "same-origin"
         }
