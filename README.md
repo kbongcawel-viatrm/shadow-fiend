@@ -1,11 +1,3 @@
-<p align="center">
-  <img
-    width="480"
-    alt="Shadow Fiend badge card"
-    src="./background-3-badge-card.png"
-  />
-</p>
-
 ![home_security](https://img.shields.io/badge/home_security-009973:badgeContent?link=https%3A%2F%2Fv2.home-security.uk)
 ![url](https://img.shields.io/badge/webpage-homesecurity(dot)uk-ffffff)
 ![devin](https://img.shields.io/badge/made_with-devinai-000000)
@@ -33,6 +25,15 @@
 ![tinker](https://img.shields.io/badge/tinker-fcb103)
 ![author](https://img.shields.io/badge/role-author-267326)
 ![developer](https://img.shields.io/badge/works_as-developer-ffffff)
+
+
+<p align="center">
+  <img
+    width="480"
+    alt="Shadow Fiend badge card"
+    src="./background-3-badge-card.png"
+  />
+</p>
 
 <h1>
  # Requiem of Souls 👻
