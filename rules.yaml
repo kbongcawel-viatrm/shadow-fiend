@@ -655,10 +655,13 @@ rate_limits:
     limit: 20
     period: 60
     ban_ttl: 3600
-  # global-baseline REMOVED — 20 req/60s per IP trips on normal page loads
-  # (20-50 reqs per uncached load) and would push blocklist bans on the
-  # single user. Revisit with a looser second RATE_LIMITS binding (~300/60s)
-  # if global coverage is wanted.
+
+  - id: global-baseline
+    description: global per-IP request ceiling across all paths (5-minute ban on exceed)
+    path_prefix: /
+    limit: 300
+    period: 60
+    ban_ttl: 300
 
 # ---------------------------------------------------------------------------
 # network_intelligence — connection-level policy (Step 2).
