@@ -123,6 +123,7 @@
 - The Worker is deployed only on its custom domains; `workers_dev` and Preview URLs remain disabled.
 - The `shadow-fiend` custom domains are `home-security.uk`, `www.home-security.uk`, and `shadow-fiend.home-security.uk`.
 - The worker has no separate zone Worker Routes; the three hostnames are attached as Cloudflare Worker Domains.
-- Production debug HTTP handlers (O2 SQL/API proxy, VPC fetch/ingest, request-header echo, and manual self-ban) are intentionally absent. Use authenticated internal tooling and Cloudflare telemetry.
-- O2 hourly aggregation remains scheduled at minute 12 of each hour.
+- Production debug HTTP handlers (O2 SQL/API proxy, VPC fetch/ingest, request-header echo, and manual self-ban) are intentionally absent.
+- O2 application telemetry and hourly aggregation are disabled; Cloudflare platform observability remains enabled with query-string redaction.
+- O2 application telemetry and hourly aggregation have been removed from the Worker runtime for now.
 - Query-string redaction is enabled for platform observability logs.
