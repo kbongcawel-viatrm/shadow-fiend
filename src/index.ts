@@ -9,7 +9,6 @@ export interface Env {
   O2_AUTH: string; // "Basic <base64(user:pass)>"
   ACCESS_CLIENT_ID: string;
   ACCESS_CLIENT_SECRET: string;
-  DEBUG_KEY?: string; // shared secret for /debug/o2 query passthrough
   MODE?: string; // legacy override; rules.yaml `mode` is authoritative
   RATE_LIMITS?: { limit(opts: { key: string }): Promise<{ success: boolean }> };
   GLOBAL_RATE_LIMITS?: { limit(opts: { key: string }): Promise<{ success: boolean }> };
