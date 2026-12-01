@@ -1,14 +1,9 @@
 import wallpaper from "../wallpaper.jpg";
 import authorLogo from "../background-3-badge-card.png";
 import { evalRequest, evalResponse, type AgenticHit } from "./agentic";
-import { policy, findRule, findRateRule, findAllRules, findAllRate, tlsBelow, isTrustedIp, type RequestCtx } from "./config";
+import { policy, findRule, findRateRule, tlsBelow, isTrustedIp, type RequestCtx } from "./config";
 
 export interface Env {
-  O2_BASE?: string; // public O2 base (secret); fallback only
-  O2_VPC_BASE?: string; // private LAN O2 base used when VPC binding is present
-  O2_AUTH: string; // "Basic <base64(user:pass)>"
-  ACCESS_CLIENT_ID: string;
-  ACCESS_CLIENT_SECRET: string;
   MODE?: string; // legacy override; rules.yaml `mode` is authoritative
   RATE_LIMITS?: { limit(opts: { key: string }): Promise<{ success: boolean }> };
   GLOBAL_RATE_LIMITS?: { limit(opts: { key: string }): Promise<{ success: boolean }> };
@@ -18,12 +13,7 @@ export interface Env {
   INVOKER?: {
     check(payload: unknown): Promise<AgenticHit[]>;
     check_response(payload: unknown): Promise<AgenticHit[]>;
-    vpc_fetch?(payload: unknown): Promise<{ status?: number; body?: string; error?: string }>;
   };
-  // Workers VPC network binding — fetch() reaches private LAN hosts via tunnel.
-  VPC?: { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
-  // VPC service binding — registered private service (o2-gate shim / O2).
-  o2?: { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
 }
 
 type Decision = "allow" | "block" | "challenge" | "rate_limited";
@@ -67,7 +57,7 @@ function requestCtx(request: Request): RequestCtx {
 let suspiciousOrgRe: RegExp | null = null;
 
 // network_intelligence: deny-lists enforce before allow; log-actions surface as
-// allow decisions with a "net:monitor:*" rule_id so O2 can filter them.
+// allow decisions with a net:monitor rule_id for later classification.
 function evalNetwork(ctx: RequestCtx): { deny: RuleHit | null; monitor: RuleHit | null } {
   const ni = policy.network_intelligence;
   if (!ni?.enabled) return { deny: null, monitor: null };
@@ -116,44 +106,10 @@ function evalNetwork(ctx: RequestCtx): { deny: RuleHit | null; monitor: RuleHit 
   return { deny: null, monitor: null };
 }
 
-async function postO2(env: Env, stream: string, records: unknown[]) {
-  const base = env.O2_VPC_BASE ?? env.O2_BASE;
-  if (!base) {
-    console.warn(`o2 post ${stream}: no O2 base configured`);
-    return;
-  }
-  try {
-    const url = `${base}/${stream}/_json`;
-    const init: RequestInit = {
-      method: "POST",
-      headers: {
-        Authorization: env.O2_AUTH,
-        "CF-Access-Client-Id": env.ACCESS_CLIENT_ID,
-        "CF-Access-Client-Secret": env.ACCESS_CLIENT_SECRET,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(records),
-    };
-    const useVpc = !!env.VPC && !!env.O2_VPC_BASE && base === env.O2_VPC_BASE;
-    let res = useVpc ? await env.VPC!.fetch(url, init) : await fetch(url, init);
-    // Fallback: if the private path fails, retry via the public route so
-    // telemetry is never silently dropped.
-    if (!res.ok && useVpc && env.O2_BASE) {
-      res = await fetch(`${env.O2_BASE}/${stream}/_json`, init);
-    }
-    if (!res.ok) console.warn(`o2 post ${stream} failed: ${res.status}`);
-  } catch (e) {
-    // never break traffic for logging
-    console.warn(`o2 post ${stream} error: ${e}`);
-  }
-}
-
 // Persistent ban mirror: KV banlist is the fast enforcement layer; the CF
 // List (via ip-blocklist-adder service binding) is the consolidated record
 // all ban sources write to. Fire-and-forget — never blocks the request path.
-// Every push emits one `decision: "banned"` record to the dedicated
-// suricata_ip_blocklist stream (kept separate from request telemetry;
-// mirrors the Gateway list name — the consolidated ban record).
+// The Cloudflare IP List is the consolidated ban record.
 function pushBan(
   env: Env,
   ctx: { waitUntil(promise: Promise<unknown>): void },
@@ -168,16 +124,6 @@ function pushBan(
       body: JSON.stringify({ ip, comment }),
     }).then(async (res) => {
       if (!res.ok) console.warn(`blocklist push failed: ${res.status}`);
-      await postO2(env, "suricata_ip_blocklist", [{
-        _timestamp: Date.now() * 1000,
-        datetime: new Date().toISOString(),
-        layer: "worker",
-        decision: "banned",
-        reason: comment,
-        mode: policy.mode,
-        ip,
-        blocklist_push_status: res.status,
-      }]);
     }).catch(() => {}),
   );
 }
@@ -253,139 +199,6 @@ async function evaluate(
   if (net.monitor) return net.monitor;
 
   return { rule_id: "default-allow", decision: "allow", reason: "no rule matched" };
-}
-
-// Monitor mode: collect EVERY matching rule across all sections (no
-// short-circuit) so overlapping hits are all visible in O2 during the
-// FP-baseline phase. Never writes bans or blocks — pure telemetry.
-async function evaluateAll(env: Env, request: Request): Promise<RuleHit[]> {
-  const ctx = requestCtx(request);
-  const ip = clientIp(request) ?? "unknown";
-  const hits: RuleHit[] = [];
-
-  for (const r of findAllRules(policy._mandatory, ctx))
-    hits.push({ rule_id: r.id, decision: "block", reason: r.description ?? "mandatory block" });
-
-  const net = evalNetwork(ctx);
-  if (net.deny) hits.push(net.deny);
-  if (net.monitor) hits.push(net.monitor);
-
-  for (const r of findAllRules(policy._allow, ctx))
-    hits.push({ rule_id: r.id, decision: "allow", reason: r.description ?? "allowlisted" });
-  for (const r of findAllRules(policy._block, ctx))
-    hits.push({ rule_id: r.id, decision: "block", reason: r.description ?? "blocked" });
-  for (const r of findAllRules(policy._challenge, ctx))
-    hits.push({ rule_id: r.id, decision: "challenge", reason: r.description ?? "challenged" });
-
-  // Monitor mode also excludes trusted Oreo sources from Worker rate
-  // counters and ban checks, matching enforce-mode behavior.
-  const trustedSource = isTrustedIp(ip, [...OREO_TRUSTED_IPS]);
-  if (!trustedSource && (env.RATE_LIMITS || env.GLOBAL_RATE_LIMITS)) {
-    for (const rate of findAllRate(policy._rates, ctx)) {
-      const rateBinding = rate.id === "global-baseline" ? env.GLOBAL_RATE_LIMITS : env.RATE_LIMITS;
-      if (!rateBinding) continue;
-      if (rate.ban_ttl && env.BANLIST) {
-        const banned = await env.BANLIST.get(`ban:${ip}`);
-        if (banned) {
-          hits.push({ rule_id: `${rate.id}:banned`, decision: "rate_limited", reason: `banned until ${banned}` });
-          continue;
-        }
-      }
-      const { success } = await rateBinding.limit({ key: `${rate.id}:${ip}` });
-      if (!success)
-        hits.push({ rule_id: rate.id, decision: "rate_limited", reason: `over ${rate.limit}/${rate.period}s` });
-    }
-  }
-
-  if (hits.length === 0)
-    hits.push({ rule_id: "default-allow", decision: "allow", reason: "no rule matched" });
-  return hits;
-}
-
-// Phase A telemetry: dump every documented request.cf signal so we can baseline
-// what is populated on this plan before writing enforcement rules.
-function cfSignals(request: Request) {
-  const cf = (request as any).cf ?? {};
-  return {
-    asn: cf.asn ?? null,
-    asOrganization: cf.asOrganization ?? null,
-    country: cf.country ?? null,
-    city: cf.city ?? null,
-    region: cf.region ?? null,
-    regionCode: cf.regionCode ?? null,
-    colo: cf.colo ?? null,
-    timezone: cf.timezone ?? null,
-    continent: cf.continent ?? null,
-    isEUCountry: cf.isEUCountry ?? null,
-    httpProtocol: cf.httpProtocol ?? null,
-    tlsVersion: cf.tlsVersion ?? null,
-    tlsCipher: cf.tlsCipher ?? null,
-    tlsClientHelloLength: cf.tlsClientHelloLength ?? null,
-    tlsClientCiphersSha1: cf.tlsClientCiphersSha1 ?? null,
-    tlsClientExtensionsSha1: cf.tlsClientExtensionsSha1 ?? null,
-    tlsClientExtensionsSha1Le: cf.tlsClientExtensionsSha1Le ?? null,
-    tlsClientRandom: cf.tlsClientRandom ?? null,
-    requestPriority: cf.requestPriority ?? null,
-    clientAcceptEncoding: cf.clientAcceptEncoding ?? null,
-    clientTcpRtt: cf.clientTcpRtt ?? null,
-    clientQuicRtt: cf.clientQuicRtt ?? null,
-    edgeL4_deliveryRate: cf.edgeL4?.deliveryRate ?? null,
-    verifiedBotCategory: cf.verifiedBotCategory ?? null,
-    botManagement: cf.botManagement
-      ? {
-          score: cf.botManagement.score ?? null,
-          ja3Hash: cf.botManagement.ja3Hash ?? null,
-          ja4: cf.botManagement.ja4 ?? null,
-          verifiedBot: cf.botManagement.verifiedBot ?? null,
-        }
-      : null,
-  };
-}
-
-// Headers safe to persist in O2 — credential-bearing ones are dropped so
-// session tokens never land in the log store.
-const SENSITIVE_HEADERS = new Set(["cookie", "authorization", "proxy-authorization", "x-debug-key", "cf-access-client-id", "cf-access-client-secret"]);
-
-function loggedHeaders(request: Request): Record<string, string> {
-  const out: Record<string, string> = {};
-  request.headers.forEach((v, k) => {
-    if (!SENSITIVE_HEADERS.has(k.toLowerCase())) out[k] = v.slice(0, 256);
-  });
-  return out;
-}
-
-function decisionRecord(request: Request, hit: RuleHit): Record<string, unknown> {
-  const url = new URL(request.url);
-  const ip = clientIp(request);
-  return {
-    _timestamp: Date.now() * 1000,
-    datetime: new Date().toISOString(),
-    layer: "worker",
-    rule_id: hit.rule_id,
-    decision: hit.decision,
-    reason: hit.reason,
-    mode: policy.mode,
-    host: url.hostname,
-    path: url.pathname,
-    method: request.method,
-    ray_id: request.headers.get("cf-ray"),
-    ip,
-    src_ip: ip,
-    public_ip: ip,
-    ua: request.headers.get("user-agent")?.slice(0, 256) ?? null,
-    referer: request.headers.get("referer")?.slice(0, 256) ?? null,
-    headers: loggedHeaders(request),
-    cf: cfSignals(request),
-  };
-}
-
-async function logDecisions(env: Env, request: Request, hits: RuleHit[]) {
-  if (!policy.telemetry.log_all && Math.random() > policy.telemetry.sample_rate) return;
-  await postO2(env, "shadow_fiend", hits.map((h) => decisionRecord(request, h)));
-}
-
-async function logDecision(env: Env, request: Request, hit: RuleHit) {
-  await logDecisions(env, request, [hit]);
 }
 
 // ---------------------------------------------------------------- agentic rules
@@ -472,31 +285,7 @@ function agenticDecision(hits: AgenticHit[]): RuleHit | null {
   return null;
 }
 
-async function logAgentic(env: Env, request: Request, hits: AgenticHit[], phase: "request" | "response") {
-  if (!hits.length) return;
-  const url = new URL(request.url);
-  const ip = clientIp(request);
-  await postO2(env, "shadow_fiend", hits.map((h) => ({
-    _timestamp: Date.now() * 1000,
-    datetime: new Date().toISOString(),
-    layer: "worker",
-    rule_id: `agentic:${phase}:${h.sid}`,
-    decision: "allow",
-    reason: `${phase} hit (${h.confidence || "?"}): ${h.msg}`,
-    mode: policy.mode,
-    host: url.hostname,
-    path: url.pathname,
-    method: request.method,
-    ray_id: request.headers.get("cf-ray"),
-    ip,
-    src_ip: ip,
-    public_ip: ip,
-    ua: request.headers.get("user-agent")?.slice(0, 256) ?? null,
-    agentic_source: h.source,
-  })));
-}
-
-async function inspectResponse(env: Env, request: Request, res: Response, ctx: { waitUntil(p: Promise<unknown>): void }) {
+async function inspectResponse(env: Env, request: Request, res: Response) {
   const declared = Number(res.headers.get("content-length") ?? 0);
   if (declared > RESP_CAP) return res;
   // Inspect a clone so the original response stream stays intact; bail out
@@ -556,104 +345,10 @@ async function inspectResponse(env: Env, request: Request, res: Response, ctx: {
     };
     hits = evalResponse(ev, ip, port);
   }
-  if (hits.length) ctx.waitUntil(logAgentic(env, request, hits, "response"));
   return res;
 }
 
-// ---------------------------------------------------------------------------
-// Hourly aggregation: cron at :12 past each hour summarizes the previous
-// clock hour of shadow_fiend decision docs into shadow_fiend_hourly.
-// ---------------------------------------------------------------------------
-async function aggregateHourly(env: Env) {
-  const now = new Date();
-  const hourEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), now.getUTCHours()));
-  const hourStart = new Date(hourEnd.getTime() - 3600_000);
-  const startUs = hourStart.getTime() * 1000;
-  const endUs = hourEnd.getTime() * 1000;
-
-  const o2Base = env.O2_VPC_BASE ?? env.O2_BASE;
-  if (!o2Base) {
-    console.warn("o2 aggregate: no O2 base configured");
-    return;
-  }
-  const searchUrl = `${o2Base}/_search?type=logs`;
-  const searchInit: RequestInit = {
-    method: "POST",
-    headers: {
-      Authorization: env.O2_AUTH,
-      "CF-Access-Client-Id": env.ACCESS_CLIENT_ID,
-      "CF-Access-Client-Secret": env.ACCESS_CLIENT_SECRET,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      query: {
-        sql: 'SELECT decision, host, rule_id, reason, '
-          + 'COALESCE(public_ip, src_ip, ip) AS client_ip, '
-          + 'cf_country, path, method FROM "shadow_fiend"',
-        start_time: startUs,
-        end_time: endUs,
-      },
-      from: 0,
-      size: 10000,
-    }),
-  };
-  const useVpc = !!env.VPC && !!env.O2_VPC_BASE && o2Base === env.O2_VPC_BASE;
-  const res = useVpc ? await env.VPC!.fetch(searchUrl, searchInit) : await fetch(searchUrl, searchInit);
-  if (!res.ok) {
-    console.warn(`o2 aggregate search failed: ${res.status}`);
-    return;
-  }
-  const data = (await res.json()) as { hits?: Array<Record<string, unknown>> };
-  const hits = data.hits ?? [];
-  if (!hits.length) return;
-
-  const bump = (m: Record<string, number>, k: unknown) => {
-    const key = String(k ?? "unknown");
-    m[key] = (m[key] ?? 0) + 1;
-  };
-  const byDecision: Record<string, number> = {};
-  const byHost: Record<string, number> = {};
-  const byRule: Record<string, number> = {};
-  const byReason: Record<string, number> = {};
-  const byIp: Record<string, number> = {};
-  const byCountry: Record<string, number> = {};
-  const byPath: Record<string, number> = {};
-  for (const h of hits) {
-    bump(byDecision, h.decision);
-    bump(byHost, h.host);
-    bump(byRule, h.rule_id);
-    bump(byReason, h.reason);
-    bump(byIp, h.client_ip);
-    bump(byCountry, h.cf_country);
-    bump(byPath, h.path);
-  }
-  const top = (m: Record<string, number>, n = 10) =>
-    Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, n);
-
-  await postO2(env, "shadow_fiend_hourly", [{
-    _timestamp: Date.now() * 1000,
-    window_start: hourStart.toISOString(),
-    window_end: hourEnd.toISOString(),
-    total: hits.length,
-    by_decision: byDecision,
-    by_host: Object.fromEntries(top(byHost)),
-    by_ip: Object.fromEntries(top(byIp, 20)),
-    by_country: byCountry,
-    by_method: (() => {
-      const m: Record<string, number> = {};
-      for (const h of hits) bump(m, h.method);
-      return m;
-    })(),
-    top_rules: top(byRule),
-    top_reasons: top(byReason, 5),
-    top_paths: top(byPath, 10),
-  }]);
-}
-
 export default {
-  async scheduled(_controller: unknown, env: Env, _ctx: { waitUntil(p: Promise<unknown>): void }) {
-    await aggregateHourly(env);
-  },
   async fetch(
     request: Request,
     env: Env,
@@ -667,10 +362,8 @@ export default {
     // enforce mode; low logs only. Independent of rules.yaml `mode` so the
     // agentic layer can enforce while the YAML policy stays in monitor.
     const aHits = await agenticRequestHits(request, env);
-    if (aHits.length) ctx.waitUntil(logAgentic(env, request, aHits, "request"));
     const aDecision = agenticDecision(aHits);
     if (aDecision) {
-      ctx.waitUntil(logDecision(env, request, aDecision));
       if (aDecision.decision === "block" || (aDecision.decision === "challenge" && enforce)) {
         return new Response(aDecision.decision === "block" ? "Forbidden" : "Challenge required", { status: 403 });
       }
@@ -678,7 +371,6 @@ export default {
 
     if (enforce) {
       const hit = await evaluate(env, request, ctx, true);
-      ctx.waitUntil(logDecision(env, request, hit));
       if (hit.decision === "block") {
         return new Response("Forbidden", { status: 403 });
       }
@@ -693,8 +385,8 @@ export default {
       }
     } else {
       // monitor: log every matching rule, never block
-      const hits = await evaluateAll(env, request);
-      ctx.waitUntil(logDecisions(env, request, hits));
+      // Monitor mode evaluates policy without enforcing.
+      await evaluate(env, request, ctx, false);
     }
     if (url.hostname === "shadow-fiend.home-security.uk") {
       if (url.pathname === "/logo.png") {
@@ -733,6 +425,6 @@ blockquote{margin:1.5rem 0 0;font-size:clamp(1.05rem,2.5vw,1.4rem);font-style:it
       });
     }
     const res = await fetch(request);
-    return inspectResponse(env, request, res, ctx);
+    return inspectResponse(env, request, res);
   },
 };
