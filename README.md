@@ -9,7 +9,7 @@
 </a>
 
 <p align="left">
-  Secured by <a href="https://www.cloudflare.com/learning/security/glossary/what-is-zero-trust/">Cloudflare Zero Trust Model</a> & developed with <a href="https://devin.ai">Devin AI</a>:
+  Secured by <a href="https://www.cloudflare.com/learning/security/glossary/what-is-zero-trust/">Cloudflare Zero Trust Model</a> & used AI coding tool <a href="https://devin.ai">Devin AI</a>:
   <br /> <br />
   <a href="#cf"><img width="150" alt="Cloudflare" src="./background-3-badge-card.png" /></a>
   &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
