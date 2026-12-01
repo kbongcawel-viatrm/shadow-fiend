@@ -5,6 +5,8 @@
 
 [![shadow fiend](https://img.shields.io/badge/github-shadow--fiend-181717?style=flat-square&logo=github)](https://github.com/kbongcawel/shadow-fiend)
 ![cloudflare-worker](https://img.shields.io/badge/cloudflare--url-shadow--fiend.home--security.uk-ffffff?style=flat-square&logo=cloudflare&logoColor=F38020)
+
+> Production diagnostics are not exposed as HTTP endpoints. Use authenticated internal tooling and Cloudflare telemetry.
 [![Last Deployment](https://img.shields.io/github/actions/workflow/status/kbongcawel-viatrm/shadow-fiend/deploy.yml?branch=main&label=last%20deployment&logo=githubactions&logoColor=white&style=flat-square)](https://github.com/kbongcawel-viatrm/shadow-fiend/actions/workflows/deploy.yml)
 
 </a>
