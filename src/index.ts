@@ -672,9 +672,6 @@ export default {
     ctx: { waitUntil(promise: Promise<unknown>): void },
   ): Promise<Response> {
     const url = new URL(request.url);
-    // Production debug endpoints were removed. Diagnostics must run through
-    // authenticated internal tooling/service bindings, not a public URL guarded
-    // solely by a shared secret.
     const enforce = policy.mode === "enforce" || env.MODE === "enforce";
 
     // agentic-attack-detections: signature hits act before the policy
