@@ -1,79 +1,117 @@
-![home_security](https://img.shields.io/badge/home_security-009973:badgeContent?link=https%3A%2F%2Fv2.home-security.uk)
-![url](https://img.shields.io/badge/webpage-homesecurity(dot)uk-ffffff)
-![devin](https://img.shields.io/badge/made_with-devinai-000000)
+<a href="#banner"><img width="100%" alt="Cloudflare Workers AI Banner" src="https://github.com/user-attachments/assets/6a4fc461-4399-415e-83eb-cd74384623dd" /></a>
 
-<p align="right">  
-  <sub>  
-    <b>Assisted by:&nbsp;</b>  
-    <a href="https://devin.ai">  
-      <img  
-        width="100"  
-        alt="Devin"  
-        src="https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png@latest/dark/devin.png"  
-        align="absmiddle"  
-      />  
-    </a> 
-  </sub>  
-</p>  
+<a href=#tags>
+  
 
-# Author
+[![shadow fiend](https://img.shields.io/badge/github-shadow--fiend-181717?style=flat-square&logo=github)](https://github.com/kbongcawel/shadow-fiend)
+![cloudflare-worker](https://img.shields.io/badge/cloudflare--url-shadow--fiend.home--security.uk-ffffff?style=flat-square&logo=cloudflare&logoColor=F38020)
+[![Last Deployment](https://img.shields.io/github/actions/workflow/status/kbongcawel-viatrm/shadow-fiend/deploy.yml?branch=main&label=last%20deployment&logo=githubactions&logoColor=white&style=flat-square)](https://github.com/kbongcawel-viatrm/shadow-fiend/actions/workflows/deploy.yml)
 
-<a href="#author"><img width="77" height="77" alt="tinker" src="https://liquipedia.net/commons/images/thumb/d/df/Tinker_Eureka!_abilityicon_dota2_wikiasset.png/116px-Tinker_Eureka!_abilityicon_dota2_wikiasset.png" /></a>
+</a>
 
-> "This domain is protected. Persist and you will be banned". -Tinker
+<p align="left"><b>Developed with:</b>   <br />
+  <a href="#cf"><img width="170" alt="Cloudflare" src="./background-3-badge-card.png" /></a>
+  &nbsp;&nbsp;
+  <a href="#devinai"><img width="105" alt="Devin" src="https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png@latest/dark/devin.png" /></a> 
+</p>
+
+<a href=#author>
+<h1>
+  ୧(๑•̀ᗝ•́)૭ Exclusive domain visitors only.
+</h1>
+</a>
+<a href=#tags>
 
 ![tinker](https://img.shields.io/badge/tinker-fcb103)
 ![author](https://img.shields.io/badge/role-author-267326)
 ![developer](https://img.shields.io/badge/works_as-developer-ffffff)
 
+</a>
 
-<p align="center">
-  <img
-    width="480"
-    alt="Shadow Fiend badge card"
-    src="./background-3-badge-card.png"
-  />
-</p>
+> [!WARNING]
+>
+> <a href="#author"><img width="99" height="99" alt="tinker" src="./dev.png" /></a>
+>
+> *"This domain is protected. Persist and you will be banned". -Tinker*
 
+
+
+<a href=#body>
 <h1>
- # Requiem of Souls 👻
+ ヾ(•ω•`)o☁️ Cloudflare Worker
 </h1>
+
+<a href=#tags>
+  
+
+![shadow-fiend](https://img.shields.io/badge/shadow--fiend-821437)
+![cloudflare_worker](https://img.shields.io/badge/role-worker-F38020)
+![agentic_firewall](https://img.shields.io/badge/works_as-honeypot--blocklist--agentic--attack--detection-FFFFFF)
+
+</a>
 
 > [!WARNING]
 >
 > <a href="#worker">
 > <img width="100" height="77" alt="invoker" src="https://media-blog.exitlag.com/dota_2_shadow_fiend_best_build_scaled_c9dc82eef7.png" />
-
+>
 > </a>
 >
 > *"Your soul is mine!" — Shadow Fiend*
 
-![python](https://img.shields.io/badge/python-FFD43B)
-![cloudflare_worker](https://img.shields.io/badge/cloudflare_worker-994c00)
-![shadowfiend](https://img.shields.io/badge/shadowfiend-fc035e)
-![function](https://img.shields.io/badge/works-agentic_firewall-ffffff)
-
+<h4>
+  Service Binding
+</h4>
 <table>
   <tr>
     <td align="center">
       <a href="#worker"><img width="25" height="18" alt="Cloudflare Workers" src="https://assets.streamlinehq.com/image/private/w_300,h_300,ar_1/f_auto/v1/icons/1/cloudflare-workers-icon-jsii6pml8tdp4sy8kgarwe.png/cloudflare-workers-icon-gfyr5fw7aqcwsa1on45oem.png" /></a>
     </td>
-    <td><b>shadow-fiend</b></td>
+    <td><b>SHADOW-FIEND</b></td>
   </tr>
   <tr>
+    <td align="center">
+      <a href="#worker"><img width="25" height="18" alt="Cloudflare Workers" src="https://assets.streamlinehq.com/image/private/w_300,h_300,ar_1/f_auto/v1/icons/1/cloudflare-workers-icon-jsii6pml8tdp4sy8kgarwe.png/cloudflare-workers-icon-gfyr5fw7aqcwsa1on45oem.png" /></a>
+    </td>
+    <td><b>INVOKER</b></td>
+  </tr>
+  <tr>
+   <tr>
+    <td align="center">
+      <a href="#worker"><img width="25" height="18" alt="Cloudflare Workers" src="https://assets.streamlinehq.com/image/private/w_300,h_300,ar_1/f_auto/v1/icons/1/cloudflare-workers-icon-jsii6pml8tdp4sy8kgarwe.png/cloudflare-workers-icon-gfyr5fw7aqcwsa1on45oem.png" /></a>
+    </td>
+    <td><b>BLOCKLIST</b></td>
+  </tr>
+  <tr>  
     <td align="center">🌍</td>
     <td><a href="https://shadow-fiend.home-security.uk"> shadow-fiend.home-security.uk</a></td>
   </tr>
 </table>
+</a>
 
+<a href=#body>
 <h1>
-# Stack
+⚙️ (•̀ᴗ•́)و Technology Stack
 </h1>
+</a>
 
-<h3><p align="left">This app runs on: </p></h3>
+<a href=#tags>
+<h4><p align="left">This app runs on: </p></h4>
+</a>
 
-![python](https://img.shields.io/badge/python-FFD43B)
-![pyodide](https://img.shields.io/badge/pyodide-00ADD8)
-![cloudflare](https://img.shields.io/badge/cloudflare-F38020)
+<a href=#tags>
+  
+![Python](https://img.shields.io/badge/python-FFD43B?style=flat-square&logo=python&logoColor=3776AB)
+![Pyodide](https://img.shields.io/badge/pyodide-00ADD8?style=flat-square&logo=pyodide&logoColor=white)
+![GitHub](https://img.shields.io/badge/github-181717?style=flat-square&logo=github&logoColor=white)
+![Cloudflare](https://img.shields.io/badge/cloudflare-F38020?style=flat-square&logo=cloudflare&logoColor=white)
+![Cloudflare Workers](https://img.shields.io/badge/cloudflare_workers-F38020?style=flat-square&logo=cloudflareworkers&logoColor=white)
+![Cloudflare Pages](https://img.shields.io/badge/cloudflare_pages-F38020?style=flat-square&logo=cloudflarepages&logoColor=white)
 
-![Skills](https://github-readme-insight-terminal-asci.vercel.app/svg/skills?i=python,cloudflare,cloudflare&theme=mac&perline=6&scale=0.75)
+</a>
+
+<a href=#skills>
+  
+![Skills](https://github-readme-insight-terminal-asci.vercel.app/svg/skills?i=python,typescript,github,cloudflare,cloudflareworkers,cloudflarepages&theme=mac&perline=6&scale=0.75)
+
+</a>
