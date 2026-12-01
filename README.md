@@ -117,3 +117,12 @@
 ![Skills](https://github-readme-insight-terminal-asci.vercel.app/svg/skills?i=python,typescript,github,cloudflare,cloudflareworkers,cloudflarepages&theme=mac&perline=6&scale=0.75)
 
 </a>
+
+## Runtime security and deployment notes
+
+- The Worker is deployed only on its custom domains; `workers_dev` and Preview URLs remain disabled.
+- The `shadow-fiend` custom domains are `home-security.uk`, `www.home-security.uk`, and `shadow-fiend.home-security.uk`.
+- The worker has no separate zone Worker Routes; the three hostnames are attached as Cloudflare Worker Domains.
+- Production debug HTTP handlers (O2 SQL/API proxy, VPC fetch/ingest, request-header echo, and manual self-ban) are intentionally absent. Use authenticated internal tooling and Cloudflare telemetry.
+- O2 hourly aggregation remains scheduled at minute 12 of each hour.
+- Query-string redaction is enabled for platform observability logs.
