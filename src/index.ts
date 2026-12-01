@@ -182,8 +182,7 @@ function pushBan(
   );
 }
 
-// Client IP: this zone does not emit cf-connecting-ip/x-forwarded-for at the
-// Worker layer (verified via /debug/headers); x-real-ip carries the real IP.
+// Client IP: prefer Cloudflare's connecting IP, then the configured proxy headers.
 function clientIp(request: Request): string | null {
   return (
     request.headers.get("cf-connecting-ip") ??
@@ -345,7 +344,7 @@ function cfSignals(request: Request) {
 
 // Headers safe to persist in O2 — credential-bearing ones are dropped so
 // session tokens never land in the log store.
-const SENSITIVE_HEADERS = new Set(["cookie", "authorization", "proxy-authorization", "x-debug-key"]);
+const SENSITIVE_HEADERS = new Set(["cookie", "authorization", "proxy-authorization", "x-debug-key", "cf-access-client-id", "cf-access-client-secret"]);
 
 function loggedHeaders(request: Request): Record<string, string> {
   const out: Record<string, string> = {};
