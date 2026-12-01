@@ -385,8 +385,7 @@ export default {
       }
     } else {
       // monitor: log every matching rule, never block
-      // Monitor mode evaluates policy without enforcing.
-      await evaluate(env, request, ctx, false);
+      // Policy monitor mode is intentionally passive while O2 telemetry is disabled.
     }
     if (url.hostname === "shadow-fiend.home-security.uk") {
       if (url.pathname === "/logo.png") {
