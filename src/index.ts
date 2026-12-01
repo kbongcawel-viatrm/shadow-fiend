@@ -193,16 +193,6 @@ function clientIp(request: Request): string | null {
   );
 }
 
-// Debug helper: push an explicit IP (or the requester's own) — the same target
-// pushBan would ban — without needing a rate-limit trip or enforce mode.
-function pushBan02(
-  env: Env,
-  execCtx: { waitUntil(promise: Promise<unknown>): void },
-  ip: string | null,
-) {
-  pushBan(env, execCtx, ip ?? "unknown", "shadow-fiend debug self-ban");
-}
-
 async function evaluate(
   env: Env,
   request: Request,
