@@ -675,16 +675,6 @@ export default {
     // Production debug endpoints were removed. Diagnostics must run through
     // authenticated internal tooling/service bindings, not a public URL guarded
     // solely by a shared secret.
-    if (url.pathname.startsWith("/debug/")) {
-      return new Response("Not Found", {
-        status: 404,
-        headers: {
-          "cache-control": "no-store",
-          "x-content-type-options": "nosniff",
-          "referrer-policy": "no-referrer",
-        },
-      });
-    }
     const enforce = policy.mode === "enforce" || env.MODE === "enforce";
 
     // agentic-attack-detections: signature hits act before the policy
