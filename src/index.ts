@@ -672,150 +672,18 @@ export default {
     ctx: { waitUntil(promise: Promise<unknown>): void },
   ): Promise<Response> {
     const url = new URL(request.url);
-    // Debug passthrough: GET /debug/o2?sql=<urlencoded> — proxies O2 _search
-    // using the same creds/egress as logDecision. Guarded by DEBUG_KEY secret.
-    if (url.pathname === "/debug/o2") {
-      if (!env.DEBUG_KEY || request.headers.get("x-debug-key") !== env.DEBUG_KEY) {
-        return new Response("Forbidden", { status: 403 });
-      }
-      const sql = url.searchParams.get("sql") ?? "SELECT * FROM \"shadow_fiend\" ORDER BY _timestamp DESC LIMIT 10";
-      const now = Date.now() * 1000;
-      const day = now - 24 * 3600 * 1_000_000;
-      const o2Base = env.O2_VPC_BASE ?? env.O2_BASE;
-      if (!o2Base) return new Response("no O2 base configured", { status: 503 });
-      const useVpc = !!env.VPC && !!env.O2_VPC_BASE && o2Base === env.O2_VPC_BASE;
-      const o2Fetch = useVpc ? env.VPC!.fetch.bind(env.VPC) : fetch;
-      const res = await o2Fetch(`${o2Base}/_search?type=logs`, {
-        method: "POST",
+    // Production debug endpoints were removed. Diagnostics must run through
+    // authenticated internal tooling/service bindings, not a public URL guarded
+    // solely by a shared secret.
+    if (url.pathname.startsWith("/debug/")) {
+      return new Response("Not Found", {
+        status: 404,
         headers: {
-          Authorization: env.O2_AUTH,
-          "CF-Access-Client-Id": env.ACCESS_CLIENT_ID,
-          "CF-Access-Client-Secret": env.ACCESS_CLIENT_SECRET,
-          "Content-Type": "application/json",
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff",
+          "referrer-policy": "no-referrer",
         },
-        body: JSON.stringify({
-          query: { sql, start_time: day, end_time: now, from: 0, size: 50 },
-          search_type: "ui",
-        }),
       });
-      return new Response(res.body, { status: res.status, headers: { "content-type": "application/json" } });
-    }
-    // Debug O2 API passthrough: /debug/o2api?path=/dashboards[&method=POST]
-    // — proxies arbitrary O2 API calls (same creds/egress as logDecision).
-    // Body is forwarded verbatim. Guarded by DEBUG_KEY secret.
-    if (url.pathname === "/debug/o2api") {
-      if (!env.DEBUG_KEY || request.headers.get("x-debug-key") !== env.DEBUG_KEY) {
-        return new Response("Forbidden", { status: 403 });
-      }
-      const path = url.searchParams.get("path");
-      if (!path || !path.startsWith("/") || path.includes("..")) {
-        return new Response("bad path", { status: 400 });
-      }
-      const method = url.searchParams.get("method") ?? "GET";
-      const o2Base = env.O2_VPC_BASE ?? env.O2_BASE;
-      if (!o2Base) return new Response("no O2 base configured", { status: 503 });
-      const useVpc = !!env.VPC && !!env.O2_VPC_BASE && o2Base === env.O2_VPC_BASE;
-      const o2Fetch = useVpc ? env.VPC!.fetch.bind(env.VPC) : fetch;
-      const res = await o2Fetch(`${o2Base}${path}`, {
-        method,
-        headers: {
-          Authorization: env.O2_AUTH,
-          "CF-Access-Client-Id": env.ACCESS_CLIENT_ID,
-          "CF-Access-Client-Secret": env.ACCESS_CLIENT_SECRET,
-          "Content-Type": "application/json",
-        },
-        body: method === "GET" || method === "HEAD" ? undefined : await request.text(),
-      });
-      return new Response(res.body, { status: res.status, headers: { "content-type": "application/json" } });
-    }
-    // Debug VPC probe: GET /debug/vpc?url=<private-target>[&key=<debug_key>]
-    // — fetches a private LAN host through the VPC_SERVICE binding.
-    // Guarded by DEBUG_KEY (header x-debug-key or ?key= for headerless clients).
-    if (url.pathname === "/debug/vpc") {
-      const key = request.headers.get("x-debug-key") ?? url.searchParams.get("key");
-      if (!env.DEBUG_KEY || key !== env.DEBUG_KEY) {
-        return new Response("Forbidden", { status: 403 });
-      }
-      const target = url.searchParams.get("url");
-      const viaInvoker = url.searchParams.get("via") === "invoker";
-      if (!target || (!viaInvoker && !env.VPC)) {
-        return new Response("missing url param or VPC binding", { status: 400 });
-      }
-      let parsed: URL;
-      try { parsed = new URL(target); } catch { return new Response("bad url", { status: 400 }); }
-      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-        return new Response("only http/https", { status: 400 });
-      }
-      // ?via=invoker routes through invoker's VPC network binding instead.
-      if (viaInvoker) {
-        if (!env.INVOKER?.vpc_fetch) {
-          return new Response("invoker vpc_fetch unavailable", { status: 400 });
-        }
-        return Response.json(await env.INVOKER.vpc_fetch({ url: target }));
-      }
-      try {
-        const res = await env.VPC!.fetch(target);
-        const body = await res.text();
-        return Response.json({
-          status: res.status,
-          statusText: res.statusText,
-          body: body.slice(0, 2000),
-          truncated: body.length > 2000,
-        });
-      } catch (e) {
-        return Response.json({ error: String(e) }, { status: 502 });
-      }
-    }
-    // Debug VPC ingest test: GET /debug/vpc-ingest?stream=<name>[&key=<k>]
-    // — POSTs one test doc to O2 on the LAN host via the VPC binding.
-    if (url.pathname === "/debug/vpc-ingest") {
-      const key = request.headers.get("x-debug-key") ?? url.searchParams.get("key");
-      if (!env.DEBUG_KEY || key !== env.DEBUG_KEY) {
-        return new Response("Forbidden", { status: 403 });
-      }
-      if (!env.VPC) return new Response("VPC binding not configured", { status: 400 });
-      const stream = (url.searchParams.get("stream") ?? "vpc_test").replace(/[^a-z0-9_]/g, "");
-      if (!stream) return new Response("bad stream", { status: 400 });
-      // &ip= override: 127.0.0.1 (host loopback via tunnel) or LAN IP.
-      const ip = url.searchParams.get("ip") ?? "192.168.1.53";
-      if (!/^[0-9a-fA-F.:]+$/.test(ip)) return new Response("bad ip", { status: 400 });
-      const target = `http://${ip}:5080/api/default/${stream}/_json`;
-      try {
-        const res = await env.VPC.fetch(target, {
-          method: "POST",
-          headers: {
-            Authorization: env.O2_AUTH,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify([{
-            _timestamp: Date.now() * 1000,
-            src: "shadow-fiend-vpc-test",
-            msg: "worker -> LAN O2 ingest via workers-vpc tunnel",
-          }]),
-        });
-        return Response.json({ target, status: res.status, body: (await res.text()).slice(0, 500) });
-      } catch (e) {
-        return Response.json({ target, error: String(e) }, { status: 502 });
-      }
-    }
-    // Debug header echo: GET /debug/headers — dumps all request headers.
-    if (url.pathname === "/debug/headers") {
-      if (!env.DEBUG_KEY || request.headers.get("x-debug-key") !== env.DEBUG_KEY) {
-        return new Response("Forbidden", { status: 403 });
-      }
-      const headers: Record<string, string> = {};
-      request.headers.forEach((v, k) => { headers[k] = v; });
-      return Response.json(headers);
-    }
-    // Debug self-ban: GET /debug/ban — pushes the caller's own IP to the
-    // blocklist via the same path a real rate-limit ban would take.
-    if (url.pathname === "/debug/ban") {
-      if (!env.DEBUG_KEY || request.headers.get("x-debug-key") !== env.DEBUG_KEY) {
-        return new Response("Forbidden", { status: 403 });
-      }
-      const target = url.searchParams.get("ip") ?? clientIp(request);
-      pushBan02(env, ctx, target);
-      return Response.json({ ok: true, ip: target });
     }
     const enforce = policy.mode === "enforce" || env.MODE === "enforce";
 
