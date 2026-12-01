@@ -103,7 +103,7 @@ Equipped with two (2) service worker:
   </tr>
   <tr>  
     <td align="center">🌍</td>
-    <td><a href="https://shadow-fiend.home-security.uk"> shadow-fiend.home-security.uk</a></td>
+    <td><a href="https://shadow-fiend.home-security.uk"> shadow-fiend.home-security.uk</a> ↩ home-security.uk redirected</td>
   </tr>
 </table>
 </a>
