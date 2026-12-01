@@ -696,7 +696,7 @@ export default {
     const aDecision = agenticDecision(aHits);
     if (aDecision) {
       ctx.waitUntil(logDecision(env, request, aDecision));
-      if (aDecision.decision === "block" || enforce) {
+      if (aDecision.decision === "block" || (aDecision.decision === "challenge" && enforce)) {
         return new Response(aDecision.decision === "block" ? "Forbidden" : "Challenge required", { status: 403 });
       }
     }
