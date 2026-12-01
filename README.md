@@ -6,7 +6,7 @@
 [![shadow fiend](https://img.shields.io/badge/github-shadow--fiend-181717?style=flat-square&logo=github)](https://github.com/kbongcawel/shadow-fiend)
 ![cloudflare-worker](https://img.shields.io/badge/cloudflare--url-shadow--fiend.home--security.uk-ffffff?style=flat-square&logo=cloudflare&logoColor=F38020)
 
-> Production debug HTTP handlers have been removed. Use authenticated internal tooling and Cloudflare telemetry; do not restore public O2/VPC proxy endpoints.
+> Production debug HTTP handlers and O2 application telemetry have been removed. Cloudflare platform observability remains enabled; do not restore public O2/VPC proxy endpoints.
 [![Last Deployment](https://img.shields.io/github/actions/workflow/status/kbongcawel-viatrm/shadow-fiend/deploy.yml?branch=main&label=last%20deployment&logo=githubactions&logoColor=white&style=flat-square)](https://github.com/kbongcawel-viatrm/shadow-fiend/actions/workflows/deploy.yml)
 
 </a>
@@ -124,6 +124,5 @@
 - The `shadow-fiend` custom domains are `home-security.uk`, `www.home-security.uk`, and `shadow-fiend.home-security.uk`.
 - The worker has no separate zone Worker Routes; the three hostnames are attached as Cloudflare Worker Domains.
 - Production debug HTTP handlers (O2 SQL/API proxy, VPC fetch/ingest, request-header echo, and manual self-ban) are intentionally absent.
-- O2 application telemetry and hourly aggregation are disabled; Cloudflare platform observability remains enabled with query-string redaction.
 - O2 application telemetry and hourly aggregation have been removed from the Worker runtime for now.
-- Query-string redaction is enabled for platform observability logs.
+- Cloudflare platform observability remains enabled with query-string redaction.
