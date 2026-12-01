@@ -62,17 +62,21 @@
       "environment": "production"
     }
   ],
-  "vpc_networks": [
-    {
-      "binding": "VPC",
-      "tunnel_id": "b3652c30-51e6-454c-99c6-82d4518fae7f",
-      "remote": true
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "persist": true,
+      "invocation_logs": true
+    },
+    "traces": {
+      "enabled": false,
+      "persist": true,
+      "head_sampling_rate": 1
     }
-  ],
-  "vpc_services": [
-    {
-      "binding": "o2",
-      "service_id": "01a21ad5-343b-7900-a710-1205b4d84795"
-    }
-  ]
+  },
+  "workers_dev": false
 }
