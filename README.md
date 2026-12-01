@@ -2,25 +2,39 @@
 
 <a href=#tags>
   
-
-[![shadow fiend](https://img.shields.io/badge/github-shadow--fiend-181717?style=flat-square&logo=github)](https://github.com/kbongcawel/shadow-fiend)
-![cloudflare-worker](https://img.shields.io/badge/cloudflare--url-shadow--fiend.home--security.uk-ffffff?style=flat-square&logo=cloudflare&logoColor=F38020)
-
-> Production debug HTTP handlers and O2 application telemetry have been removed. Cloudflare platform observability remains enabled; do not restore public O2/VPC proxy endpoints.
+[![github](https://img.shields.io/badge/github-shadow--fiend-181717?style=flat-square&logo=github)](https://github.com/kbongcawel/shadow-fiend)
+[![Cloudflare Worker](https://img.shields.io/badge/cloudflare--url-shadow--fiend.home--security.uk-ffffff?style=flat-square&logo=cloudflare&logoColor=F38020)](https://shadow-fiend.home-security.uk)
 [![Last Deployment](https://img.shields.io/github/actions/workflow/status/kbongcawel-viatrm/shadow-fiend/deploy.yml?branch=main&label=last%20deployment&logo=githubactions&logoColor=white&style=flat-square)](https://github.com/kbongcawel-viatrm/shadow-fiend/actions/workflows/deploy.yml)
 
 </a>
 
-<p align="left"><b>Developed with:</b>   <br />
-  <a href="#cf"><img width="170" alt="Cloudflare" src="./background-3-badge-card.png" /></a>
-  &nbsp;&nbsp;
-  <a href="#devinai"><img width="105" alt="Devin" src="https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png@latest/dark/devin.png" /></a> 
+<p align="left">
+  Secured by <a href="https://www.cloudflare.com/learning/security/glossary/what-is-zero-trust/">Cloudflare Zero Trust Model</a> & used AI coding tool <a href="https://devin.ai">Devin AI</a>:
+  <br /> <br />
+  <a href="#cf"><img width="150" alt="Cloudflare" src="./background-3-badge-card.png" /></a>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+  <a href="#devinai"><img width="100" alt="Devin" src="https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png@latest/dark/devin.png" /></a> 
 </p>
 
+
+<h1>
+  WAF Cloudflare Worker: 
+</h1>
+
+<div>
+Deployed as a Cloudflare worker on to cover for the 5 WAF rules limit on free CF subscription accounts. 
+Equipped with two (2) service worker:
+
+1. [BLOCKLIST](https://github.com/kbongcawel-viatrm/shadow-fiend/blob/main/rules.yaml) : A worker service running a YAML based rules for incoming HTTP requests, rate-limiter with a soft ban action on IP's exceeding threshold.  
+
+2. [INVOKER](https://github.com/kbongcawel-viatrm/invoker) : A worker service running a agentic attack detection using [ThreatDefense's agentic-attack-detection](https://github.com/ThreatDefence/agentic-attack-detections) implementation rewritten in Python and adds `confidence=HIGH` results to Cloudflare Gateway IP blocklist.
+</div>
+<br>
 <a href=#author>
 <h1>
-  ୧(๑•̀ᗝ•́)૭ Exclusive domain visitors only.
+  ୧(๑•̀ᗝ•́)૭ Exclusive domain visitors only 🔥
 </h1>
+  
 </a>
 <a href=#tags>
 
@@ -30,7 +44,7 @@
 
 </a>
 
-> [!WARNING]
+> [!NOTE]
 >
 > <a href="#author"><img width="99" height="99" alt="tinker" src="./dev.png" /></a>
 >
@@ -40,7 +54,7 @@
 
 <a href=#body>
 <h1>
- ヾ(•ω•`)o☁️ Cloudflare Worker
+ ヾ(•ω•`)o☁️ Cloudflare Worker Bindings 📦 ... 📦
 </h1>
 
 <a href=#tags>
@@ -59,8 +73,11 @@
 >
 > </a>
 >
-> *"Your soul is mine!" — Shadow Fiend*
-
+> *"I am a honeypot with firewall like features!" — Shadow Fiend*
+>
+> <img width="100" alt="Cloudflare" src="./background-3-badge-card.png" />
+>
+> Cloudflare Zero Trust: Read more on how it is designed <a href="https://cf-assets.www.cloudflare.com/slt3lc6tev37/4R2Wyj1ERPecMhbycOiPj8/c30f3e8502a04c6626e98072c48d4d7b/Zero_Trust_Roadmap_for_High-Risk_Organizations.pdf">here</a>.
 <h4>
   Service Binding
 </h4>
@@ -86,19 +103,15 @@
   </tr>
   <tr>  
     <td align="center">🌍</td>
-    <td><a href="https://shadow-fiend.home-security.uk"> shadow-fiend.home-security.uk</a></td>
+    <td><a href="https://shadow-fiend.home-security.uk"> shadow-fiend.home-security.uk</a> ↩ home-security.uk redirected</td>
   </tr>
 </table>
 </a>
 
 <a href=#body>
 <h1>
-⚙️ (•̀ᴗ•́)و Technology Stack
+⚙️ (•̀ᴗ•́)و Tech Stack 📋📝
 </h1>
-</a>
-
-<a href=#tags>
-<h4><p align="left">This app runs on: </p></h4>
 </a>
 
 <a href=#tags>
@@ -111,6 +124,12 @@
 ![Cloudflare Pages](https://img.shields.io/badge/cloudflare_pages-F38020?style=flat-square&logo=cloudflarepages&logoColor=white)
 
 </a>
+
+<a href=#tags>
+<h4><p align="left">This app runs on: </p></h4>
+</a>
+
+
 
 <a href=#skills>
   
