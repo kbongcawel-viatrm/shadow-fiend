@@ -137,6 +137,18 @@ Equipped with two (2) service worker:
 
 </a>
 
+## Domain routing and Worker ownership
+
+Public hostname routing is owned by Shadow-Fiend. The Meepo Workers are internal service-binding targets and must not be assigned public custom domains or Worker routes.
+
+```text
+home-security.uk              → shadow-fiend → INVOKER
+www.home-security.uk          → shadow-fiend → INVOKER
+shadow-fiend.home-security.uk → shadow-fiend
+bio.home-security.uk          → shadow-fiend → alchemist  → meepo-1
+v2.home-security.uk           → shadow-fiend → venomancer → meepo-2
+```
+
 ## Protected application hostnames
 
 Shadow-Fiend is the security gateway for the following application hostnames. Requests for these domains are dispatched to their respective application Workers through Cloudflare Service Bindings and pass through Shadow-Fiend's request inspection and enforcement pipeline.
