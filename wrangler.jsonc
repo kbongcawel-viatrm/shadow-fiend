@@ -49,7 +49,7 @@
     {
       "name": "GLOBAL_RATE_LIMITS",
       "namespace_id": "23002",
-      "simple": { "limit": 300, "period": 60 }
+      "simple": { "limit": 120, "period": 60 }
     }
   ],
   "observability": {
