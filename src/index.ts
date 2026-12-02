@@ -363,13 +363,19 @@ export default {
     // pipeline — high confidence always blocks; medium challenges only in
     // enforce mode; low logs only. Independent of rules.yaml `mode` so the
     // agentic layer can enforce while the YAML policy stays in monitor.
-    const aHits = await agenticRequestHits(request, env);
-    const aDecision = agenticDecision(aHits);
-    if (aDecision) {
-      if (aDecision.decision === "block" || (aDecision.decision === "challenge" && enforce)) {
-        return new Response(aDecision.decision === "block" ? "Forbidden" : "Challenge required", { status: 403 });
+    const isHomeApex =
+    url.hostname === "home-security.uk" || url.hostname === "www.home-security.uk";
+
+    if (isHomeApex) {
+      const aHits = await agenticRequestHits(request, env);
+      const aDecision = agenticDecision(aHits);
+      if (aDecision) {
+        if (aDecision.decision === "block" || (aDecision.decision === "challenge" && enforce)) {
+          return new Response(aDecision.decision === "block" ? "Forbidden" : "Challenge required", { status: 403 });
+        }
       }
     }
+
 
     if (enforce) {
   const hit = await evaluate(env, request, ctx, true);
