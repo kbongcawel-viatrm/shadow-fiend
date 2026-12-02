@@ -659,7 +659,7 @@ rate_limits:
   - id: global-baseline
     description: global per-IP request ceiling across all paths (5-minute ban on exceed)
     path_prefix: /
-    limit: 300
+    limit: 120
     period: 60
     ban_ttl: 300
 
