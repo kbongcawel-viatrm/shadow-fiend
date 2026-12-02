@@ -28,6 +28,12 @@ const OREO_TRUSTED_IPS = [
   "2400:d120:1000::/36",
 ];
 
+// Static subresources never carry a useful agentic signal, and routing them
+// through the Python invoker blows the 10ms CPU budget on the free plan.
+// Matched against the pathname only — query strings are ignored.
+const ASSET_EXT =
+  /\.(?:css|js|mjs|map|png|jpe?g|gif|webp|avif|svg|ico|bmp|woff2?|ttf|otf|eot|mp4|webm|ogg|mp3|wav|flac|pdf|zip|gz)$/i;
+
 interface RuleHit {
   rule_id: string;
   decision: Decision;
@@ -359,14 +365,18 @@ export default {
     const url = new URL(request.url);
     const enforce = policy.mode === "enforce" || env.MODE === "enforce";
 
+    const isHomeApex =
+      url.hostname === "home-security.uk" || url.hostname === "www.home-security.uk";
+    const isAsset = ASSET_EXT.test(url.pathname);
+
     // agentic-attack-detections: signature hits act before the policy
     // pipeline — high confidence always blocks; medium challenges only in
     // enforce mode; low logs only. Independent of rules.yaml `mode` so the
     // agentic layer can enforce while the YAML policy stays in monitor.
-    const isHomeApex =
-    url.hostname === "home-security.uk" || url.hostname === "www.home-security.uk";
-
-    if (isHomeApex) {
+    //
+    // Scoped to the apex and to non-asset paths: bio/v2 have their own engines
+    // (meepo-1/meepo-2), and static subresources would burn the CPU budget.
+    if (isHomeApex && !isAsset) {
       const aHits = await agenticRequestHits(request, env);
       const aDecision = agenticDecision(aHits);
       if (aDecision) {
@@ -376,32 +386,31 @@ export default {
       }
     }
 
-
     if (enforce) {
-  const hit = await evaluate(env, request, ctx, true);
+      const hit = await evaluate(env, request, ctx, true);
 
-  if (hit.decision === "block") {
-    return new Response("Forbidden", { status: 403 });
-  }
-  if (hit.decision === "challenge") {
-    // TODO: real managed challenge is not available inside a Worker;
-    // enforce mode currently denies. Revisit with a challenge page or
-    // WAF-managed-challenge handoff if needed.
-    return new Response("Challenge required", { status: 403 });
-  }
-  if (hit.decision === "rate_limited") {
-    return new Response("Too Many Requests", { status: 429 });
-  }
-} else {
-  // monitor: log every matching rule, never block
-  // Policy monitor mode is intentionally passive while O2 telemetry is disabled.
-  await evaluate(env, request, ctx, false);
-}
+      if (hit.decision === "block") {
+        return new Response("Forbidden", { status: 403 });
+      }
+      if (hit.decision === "challenge") {
+        // TODO: real managed challenge is not available inside a Worker;
+        // enforce mode currently denies. Revisit with a challenge page or
+        // WAF-managed-challenge handoff if needed.
+        return new Response("Challenge required", { status: 403 });
+      }
+      if (hit.decision === "rate_limited") {
+        return new Response("Too Many Requests", { status: 429 });
+      }
+    } else {
+      // monitor: log every matching rule, never block
+      // Policy monitor mode is intentionally passive while O2 telemetry is disabled.
+      await evaluate(env, request, ctx, false);
+    }
 
-// ── front the static sites (after all decisions, in both modes) ──
-if (url.hostname === "v2.home-security.uk")  return env.V2_SITE.fetch(request);
-if (url.hostname === "bio.home-security.uk") return env.BIO_SITE.fetch(request);
-    
+    // ── front the static sites (after all decisions, in both modes) ──
+    if (url.hostname === "v2.home-security.uk") return env.V2_SITE.fetch(request);
+    if (url.hostname === "bio.home-security.uk") return env.BIO_SITE.fetch(request);
+
     if (url.hostname === "shadow-fiend.home-security.uk") {
       if (url.pathname === "/logo.png") {
         return new Response(authorLogo, { headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff" } });
@@ -438,7 +447,10 @@ blockquote{margin:1.5rem 0 0;font-size:clamp(1.05rem,2.5vw,1.4rem);font-style:it
         }
       });
     }
+
     const res = await fetch(request);
+    // Response inspection is a second Pyodide round-trip — skip it for assets.
+    if (isAsset) return res;
     return inspectResponse(env, request, res);
   },
 };
