@@ -370,28 +370,30 @@ export default {
     }
 
     if (enforce) {
-      const hit = await evaluate(env, request, ctx, true);
-      if (hit.decision === "block") {
-        return new Response("Forbidden", { status: 403 });
-      }
-      if (hit.decision === "challenge") {
-        // TODO: real managed challenge is not available inside a Worker;
-        // enforce mode currently denies. Revisit with a challenge page or
-        // WAF-managed-challenge handoff if needed.
-        return new Response("Challenge required", { status: 403 });
-      }
+  const hit = await evaluate(env, request, ctx, true);
+
+  if (hit.decision === "block") {
+    return new Response("Forbidden", { status: 403 });
+  }
+  if (hit.decision === "challenge") {
+    // TODO: real managed challenge is not available inside a Worker;
+    // enforce mode currently denies. Revisit with a challenge page or
+    // WAF-managed-challenge handoff if needed.
+    return new Response("Challenge required", { status: 403 });
+  }
+  if (hit.decision === "rate_limited") {
+    return new Response("Too Many Requests", { status: 429 });
+  }
+} else {
+  // monitor: log every matching rule, never block
+  // Policy monitor mode is intentionally passive while O2 telemetry is disabled.
+  await evaluate(env, request, ctx, false);
+}
+
+// ── front the static sites (after all decisions, in both modes) ──
+if (url.hostname === "v2.home-security.uk")  return env.V2_SITE.fetch(request);
+if (url.hostname === "bio.home-security.uk") return env.BIO_SITE.fetch(request);
     
-      if (hit.decision === "rate_limited") {
-        return new Response("Too Many Requests", { status: 429 });
-      } 
-      // ── front the static sites (after all decisions, in both modes) ──
-      if (url.hostname === "v2.home-security.uk")  return env.V2_SITE.fetch(request);
-      if (url.hostname === "bio.home-security.uk") return env.BIO_SITE.fetch(request);
-    
-    } else {
-      // monitor: log every matching rule, never block
-      // Policy monitor mode is intentionally passive while O2 telemetry is disabled.
-    }
     if (url.hostname === "shadow-fiend.home-security.uk") {
       if (url.pathname === "/logo.png") {
         return new Response(authorLogo, { headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff" } });
