@@ -38,7 +38,7 @@ mode: enforce          # monitor = log only | enforce = act on decisions
 telemetry:
   log_all: true        # log every request's connection signals
   sample_rate: 1.0
-
+ 
 # ---------------------------------------------------------------------------
 # allow — bypasses optional checks (block/challenge/rate_limits).
 # Does NOT bypass mandatory blocks or network_intelligence denies.

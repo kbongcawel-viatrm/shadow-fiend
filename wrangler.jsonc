@@ -20,8 +20,7 @@
   "routes": [
     { "pattern": "home-security.uk",              "custom_domain": true },
     { "pattern": "www.home-security.uk",          "custom_domain": true },
-    { "pattern": "shadow-fiend.home-security.uk", "custom_domain": true },
-    { "pattern": "*.home-security.uk/*",          "zone_name": "home-security.uk" }
+    { "pattern": "shadow-fiend.home-security.uk", "custom_domain": true }
   ],
 
   "kv_namespaces": [
