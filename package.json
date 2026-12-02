@@ -13,9 +13,15 @@
     "validate:rules": "node scripts/validate-rules.mjs"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261201.1",
     "esbuild": "^0.28.2",
     "typescript": "^5.9.3",
-    "wrangler": "^4.45.0"
+    "wrangler": "^4.170.0"
+  },
+  "overrides": {
+    "zod": "^4.6.6",
+    "@fastify/busboy": "^3.2.2",
+    "ws": "^8.23.0"
   },
   "bin": {
     "workspace-init": "scripts/workspace-init.sh",
@@ -25,8 +31,9 @@
     "install-mcp-servers": "scripts/install-mcp-servers.sh"
   },
   "allowScripts": {
+    "sharp@0.33.5": true,
     "esbuild@0.28.2": true,
-    "workerd@1.20261119.1": true
+    "workerd@1.20261129.1": true
   },
   "dependencies": {
     "yaml": "^2.9.1"
