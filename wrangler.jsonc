@@ -17,11 +17,13 @@
     }
   ],
 
-  "routes": [
-    { "pattern": "home-security.uk",              "custom_domain": true },
-    { "pattern": "www.home-security.uk",          "custom_domain": true },
-    { "pattern": "shadow-fiend.home-security.uk", "custom_domain": true }
-  ],
+"routes": [
+  { "pattern": "home-security.uk",              "custom_domain": true },
+  { "pattern": "www.home-security.uk",          "custom_domain": true },
+  { "pattern": "shadow-fiend.home-security.uk", "custom_domain": true },
+  { "pattern": "bio.home-security.uk",          "custom_domain": true },
+  { "pattern": "v2.home-security.uk",           "custom_domain": true }
+],
 
   "kv_namespaces": [
     {
