@@ -386,7 +386,11 @@ export default {
 
       if (hit.decision === "rate_limited") {
         return new Response("Too Many Requests", { status: 429 });
-      }
+      } 
+      // ── front the static sites (after all decisions, in both modes) ──
+      if (url.hostname === "v2.home-security.uk")  return env.V2_SITE.fetch(request);
+      if (url.hostname === "bio.home-security.uk") return env.BIO_SITE.fetch(request);
+    
     } else {
       // monitor: log every matching rule, never block
       // Policy monitor mode is intentionally passive while O2 telemetry is disabled.
