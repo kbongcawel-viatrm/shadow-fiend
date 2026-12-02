@@ -3,28 +3,49 @@
   "name": "shadow-fiend",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
-
-  "workers_dev": false,
-  "preview_urls": false,
-
+  "rules": [
+    {
+      "type": "Text",
+      "globs": [
+        "**/*.yaml",
+        "**/*.yml"
+      ],
+      "fallthrough": true
+    },
+    {
+      "type": "Data",
+      "globs": [
+        "**/*.jpg",
+        "**/*.jpeg",
+        "**/*.png"
+      ],
+      "fallthrough": true
+    }
+  ],
   "routes": [
     { "pattern": "home-security.uk",              "custom_domain": true },
     { "pattern": "www.home-security.uk",          "custom_domain": true },
     { "pattern": "shadow-fiend.home-security.uk", "custom_domain": true },
     { "pattern": "*.home-security.uk/*",          "zone_name": "home-security.uk" }
   ],
-
   "kv_namespaces": [
-    { "binding": "BANLIST", "id": "0c23bbeeebe3413697ed9007a75ecc96" }
+    {
+      "binding": "BANLIST",
+      "id": "0c23bbeeebe3413697ed9007a75ecc96"
+    }
   ],
-
   "services": [
     { "binding": "INVOKER",   "service": "invoker",            "environment": "production" },
     { "binding": "BLOCKLIST", "service": "ip-blocklist-adder", "environment": "production" },
     { "binding": "V2_SITE",   "service": "venomancer",         "environment": "production" },
     { "binding": "BIO_SITE",  "service": "alchemist",          "environment": "production" }
   ],
-
+    {
+      "binding": "BLOCKLIST",
+      "service": "ip-blocklist-adder",
+      "environment": "production"
+    }
+  ],
   "ratelimits": [
     {
       "name": "RATE_LIMITS",
@@ -37,7 +58,6 @@
       "simple": { "limit": 120, "period": 60 }
     }
   ],
-
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,
@@ -50,5 +70,7 @@
       "enabled": true,
       "head_sampling_rate": 1
     }
-  }
+  },
+   "workers_dev": false,
+   "preview_urls": false
 }
