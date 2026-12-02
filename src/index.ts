@@ -448,9 +448,26 @@ blockquote{margin:1.5rem 0 0;font-size:clamp(1.05rem,2.5vw,1.4rem);font-style:it
       });
     }
 
-    const res = await fetch(request);
-    // Response inspection is a second Pyodide round-trip — skip it for assets.
-    if (isAsset) return res;
-    return inspectResponse(env, request, res);
+const res = await fetch(request, {
+  cf: {
+    cacheTtlByStatus: isAsset
+      ? { "200-299": 86400, "404": 60, "500-599": 0 }
+      : {
+          "200-299": 300,
+          "301": 86400,
+          "308": 86400,
+          "404": 60,
+          "500-599": 0,
+        },
+  },
+});
+
+// Response inspection is a second Pyodide round-trip.
+// Skip it for assets, and for responses that were already inspected when cached.
+if (isAsset) return res;
+if (res.headers.get("cf-cache-status") === "HIT") return res;
+return inspectResponse(env, request, res);
+
+
   },
 };
