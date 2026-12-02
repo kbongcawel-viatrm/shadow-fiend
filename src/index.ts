@@ -380,10 +380,7 @@ export default {
         // WAF-managed-challenge handoff if needed.
         return new Response("Challenge required", { status: 403 });
       }
-      
-      if (url.hostname === "v2.home-security.uk")  return env.V2_SITE.fetch(request);
-      if (url.hostname === "bio.home-security.uk") return env.BIO_SITE.fetch(request);
-
+    
       if (hit.decision === "rate_limited") {
         return new Response("Too Many Requests", { status: 429 });
       } 
