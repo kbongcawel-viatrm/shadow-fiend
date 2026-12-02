@@ -9,6 +9,8 @@ export interface Env {
   GLOBAL_RATE_LIMITS?: { limit(opts: { key: string }): Promise<{ success: boolean }> };
   BANLIST?: { get(key: string): Promise<string | null>; put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void> };
   BLOCKLIST?: { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
+  V2_SITE: { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
+  BIO_SITE: { fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> };
   // invoker: Python Worker enforcing agentic-attack-detections rules via RPC.
   INVOKER?: {
     check(payload: unknown): Promise<AgenticHit[]>;
