@@ -137,6 +137,17 @@ Equipped with two (2) service worker:
 
 </a>
 
+## Protected application hostnames
+
+Shadow-Fiend is the security gateway for the following application hostnames. Requests for these domains are dispatched to their respective application Workers through Cloudflare Service Bindings and pass through Shadow-Fiend's request inspection and enforcement pipeline.
+
+| Hostname | Application service | Shadow-Fiend binding |
+|---|---|---|
+| [bio.home-security.uk](https://bio.home-security.uk) | Portfolio homepage | `BIO_SITE` |
+| [v2.home-security.uk](https://v2.home-security.uk) | Home Security AI homepage | `V2_SITE` |
+
+These are protected application hostnames served behind Shadow-Fiend; they are not public hostnames of the Meepo detection Workers.
+
 ## Runtime security and deployment notes
 
 - The Worker is deployed only on its custom domains; `workers_dev` and Preview URLs remain disabled.
