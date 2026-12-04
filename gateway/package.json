@@ -1,0 +1,19 @@
+{
+  "name": "shadow-fiend-gateway",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc --noEmit",
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "types": "wrangler types"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20261204.0",
+    "@cloudflare/zt-types": "^2026.10.1",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.50.0"
+  }
+}
